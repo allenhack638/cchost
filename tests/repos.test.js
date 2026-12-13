@@ -92,8 +92,8 @@ function fixture() {
 }
 
 beforeEach(() => {
-  home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cc-repos-')));
-  tmpOutside = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cc-repos-tmp-')));
+  home = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'cc-repos-')));
+  tmpOutside = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'cc-repos-tmp-')));
   realHomedir = os.homedir;
   os.homedir = () => home;
   fixture();

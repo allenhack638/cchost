@@ -80,8 +80,8 @@ function fixture() {
 }
 
 beforeEach(() => {
-  home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cc-rw-')));
-  outside = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cc-rw-out-')));
+  home = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'cc-rw-')));
+  outside = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'cc-rw-out-')));
   realHomedir = os.homedir;
   os.homedir = () => home;
   for (const [k, v] of Object.entries({ ...GIT_ENV, HOME: home, XDG_CONFIG_HOME: path.join(outside, 'xdg') })) {
