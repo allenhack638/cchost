@@ -970,7 +970,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
   const repoUi = { q: '', only: new Set(), id: null, profile: null, tab: 'skills', filter: '', detail: null, loading: false, error: null, tracked: {} };
   const pendingBy = new Map(); // repo id -> Map(kind + key -> { kind, key, value })
   const SKILL_VALUES = ['on', 'name-only', 'user-invocable-only', 'off'];
-  const SOURCE_TEXT = { user: 'you', project: 'team', local: 'this folder', default: 'default' };
+  const SOURCE_TEXT = { user: 'you', project: 'team', own: 'this folder\'s own file', local: 'this folder', default: 'default' };
   const SCOPE_TEXT = { user: 'yours', project: 'team', other: 'not on disk', plugin: 'plugin' };
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const showVal = (v) => (v === undefined ? '—' : v === true ? 'on' : v === false ? 'off' : String(v));
@@ -1032,7 +1032,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     if (row.locked) return { v: row.effective, src: row.source };
     const local = localOf(kind, row);
     if (local !== 'inherit') return { v: kind === 'plugin' && !row.installed ? null : local, src: 'local' };
-    for (const lv of ['project', 'user']) if (row.values[lv] !== undefined) return { v: kind === 'plugin' && !row.installed ? null : row.values[lv], src: lv };
+    for (const lv of ['own', 'project', 'user']) if (row.values[lv] !== undefined) return { v: kind === 'plugin' && !row.installed ? null : row.values[lv], src: lv };
     return { v: kind === 'plugin' ? (row.installed ? false : null) : 'on', src: 'default' };
   }
   function setPending(kind, key, value, row) {
@@ -1080,14 +1080,16 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     const note = (cls, ic, html) => out.push(`<li class="${cls}">${icon(ic)}<span>${html}</span></li>`);
     if (r.readOnly) note('warn', 'lock', `Read-only. ${esc(r.readOnly)}`);
     if (r.invalidLocal) note('err', 'xcircle', `${esc(r.invalidLocal)} (<code>${esc(d.files.local.path)}</code>). Fix it before changing anything here.`);
+    if (d.files.own.error) note('warn', 'alert', `Claude ignores this folder's own <code>${esc(d.files.own.path)}</code>: ${esc(d.files.own.error)}.`);
     if (r.readOnly || r.invalidLocal) return out.join('');
     note('', 'users', `Applies to every account in this folder: changes go to <code>${esc(main.display)}/.claude/settings.local.json</code>, which every profile reads.`);
-    if (r.kind === 'worktree') note('', 'branch', `This is a worktree of <code>${esc(main.display)}</code>; Claude reads that checkout's local settings here.`);
+    if (r.main !== r.path) note('', 'branch', `${r.kind === 'worktree' ? 'This is a worktree of' : 'This folder is inside'} <code>${esc(main.display)}</code>; Claude reads that checkout's settings.local.json here too, and it wins over this folder's own.`);
     if (main.worktrees.length) note('', 'branch', `Applies to ${plural(main.worktrees.length, 'worktree')}.`);
     if (d.sessions.length) note('warn', 'alert', `${plural(d.sessions.length, 'session')} running here; restart them to pick up changes.`);
     if (d.git && d.git.tracked) note('warn', 'alert', 'Committed: git tracks this settings.local.json, so changes show up in git diff.');
     return out.join('');
   }
+  const ownCell = (row) => (repoUi.detail.files.own.exists ? valCell(row.values.own) : '');
   function valCell(v) { return `<td class="v">${v === undefined ? '<span class="muted">—</span>' : esc(showVal(v))}</td>`; }
   function folderCell(kind, row, label) {
     if (row.locked) return valCell(row.values.local);
@@ -1105,12 +1107,12 @@ details.check-group[open]::details-content, details.entry[open]::details-content
   function skillRow(s, nested) {
     const isPending = !s.locked && pending().has(pkey('skill', s.key));
     return `<tr class="${nested ? 'nested' : ''}${isPending ? ' pending' : ''}"><th scope="row" class="nm"><b>${esc(s.label)}</b>${s.label !== s.key ? ` <code>${esc(s.key)}</code>` : ''}<span class="tag">${esc(SCOPE_TEXT[s.scope] || s.scope)}</span>${s.broken ? '<span class="tag warn">broken link</span>' : ''}${s.description ? `<span class="desc" title="${esc(s.description)}">${esc(s.description)}</span>` : ''}</th>
-      ${valCell(s.values.user)}${valCell(s.values.project)}${folderCell('skill', s, s.label)}${effCell('skill', s)}</tr>`;
+      ${valCell(s.values.user)}${valCell(s.values.project)}${ownCell(s)}${folderCell('skill', s, s.label)}${effCell('skill', s)}</tr>`;
   }
   function pluginRow(p) {
     const isPending = !p.locked && pending().has(pkey('plugin', p.id));
     return `<tr class="${isPending ? 'pending' : ''}"><th scope="row" class="nm"><b>${esc(p.name)}</b> <code>@${esc(p.marketplace)}</code>${p.version ? `<span class="tag">${esc(p.version)}</span>` : ''}<span class="desc" title="${esc(p.installedIn.join(', '))}">installed for ${esc(p.installedIn.join(', ') || 'nobody')}${p.installed ? '' : ` · not for ${esc(repoUi.profile)}`}</span></th>
-      ${valCell(p.values.user)}${valCell(p.values.project)}${folderCell('plugin', p, p.id)}${effCell('plugin', p)}</tr>`;
+      ${valCell(p.values.user)}${valCell(p.values.project)}${ownCell(p)}${folderCell('plugin', p, p.id)}${effCell('plugin', p)}</tr>`;
   }
   function matches(text) { const f = repoUi.filter.trim().toLowerCase(); return !f || text.toLowerCase().includes(f); }
   function visibleRows(d) {
@@ -1131,7 +1133,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     const tab = (id, label, n) => `<button type="button" role="tab" id="tab-${id}" aria-controls="repo-panel" aria-selected="${repoUi.tab === id}" tabindex="${repoUi.tab === id ? 0 : -1}" data-act="repo-tab" data-tab="${id}">${label}<span class="n">${n}</span></button>`;
     const own = d.skills.filter((s) => s.scope !== 'plugin');
     const v = visibleRows(d);
-    const head = `<tr><th scope="col">Name</th><th scope="col">You</th><th scope="col">Team</th><th scope="col">This folder</th><th scope="col">Effective</th></tr>`;
+    const head = `<tr><th scope="col">Name</th><th scope="col">You</th><th scope="col">Team</th>${d.files.own.exists ? '<th scope="col">Own file</th>' : ''}<th scope="col">This folder</th><th scope="col">Effective</th></tr>`;
     const body = repoUi.tab === 'skills'
       ? v.skills.map((s) => skillRow(s)).join('')
       : v.plugins.map((p) => pluginRow(p) + d.skills.filter((s) => s.plugin === p.id).map((s) => skillRow(s, true)).join('')).join('');
@@ -1162,7 +1164,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
   function panelRepoSet() {
     const d = repoUi.detail;
     const g = d && d.git;
-    const askExclude = g && !d.files.local.exists && g.ignored !== true;
+    const askExclude = g && g.canExclude && !d.files.local.exists && g.ignored !== true;
     const askTracked = g && g.tracked !== false;
     const busy = Boolean(panelState.plan && panelState.plan.applying);
     const checks = [

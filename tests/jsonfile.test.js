@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { patchJson, hash, fileHash, readJson, recordReads, withExpect, checkExpect } from '../lib/jsonfile.js';
 
 const isWin = process.platform === 'win32';
@@ -137,6 +137,26 @@ describe('patchJson', () => {
 
   it('hashes a missing file like an empty one', () => {
     expect(fileHash(file)).toBe(hash(''));
+  });
+});
+
+describe('patchJson: a change right after the write', () => {
+  it('is a conflict marked written, so callers keep their backup', () => {
+    fs.writeFileSync(file, '{}\n');
+    const rename = fs.renameSync;
+    const spy = vi.spyOn(fs, 'renameSync').mockImplementation((a, b) => {
+      rename(a, b);
+      fs.writeFileSync(b, '{"other":1}\n');
+    });
+    let err;
+    try {
+      patchJson(file, (d) => { d.a = 1; });
+    } catch (e) {
+      err = e;
+    } finally {
+      spy.mockRestore();
+    }
+    expect(err).toMatchObject({ code: 'ECONFLICT', written: true });
   });
 });
 

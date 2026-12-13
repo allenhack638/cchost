@@ -226,10 +226,40 @@ describe('inventory', () => {
     expect(inv.skills.some((s) => s.key === 'proj-skill')).toBe(true);
   });
 
-  it('a subfolder of a repo resolves to its git root, as Claude does', () => {
-    fs.mkdirSync(path.join(L.repo, 'src', 'deep'), { recursive: true });
-    expect(repos.inventory(path.join(L.repo, 'src', 'deep')).repo.path).toBe(L.repo);
-    expect(repos.inventory(path.join(L.wt)).repo.path).toBe(L.wt);
+  it('a subfolder of a repo is itself, with the git root as its main checkout', () => {
+    const deep = path.join(L.repo, 'src', 'deep');
+    fs.mkdirSync(deep, { recursive: true });
+    expect(repos.inventory(deep).repo).toMatchObject({ path: deep, kind: 'subfolder', main: L.repo });
+    expect(repos.inventory(L.wt).repo.path).toBe(L.wt);
+  });
+
+  it('a discovered subfolder resolves the same by path and by id, with its own and the root\'s skills', () => {
+    const pkg = path.join(L.repo, 'pkg');
+    skill(path.join(pkg, '.claude', 'skills', 'pkg-skill'), 'pkg');
+    write(path.join(L.work, '.claude.json'), { projects: { [L.repo]: {}, [pkg]: {} } });
+    const byPath = repos.inventory(pkg, 'default');
+    const byId = repos.inventory(id(pkg), 'default');
+    expect(byPath.repo).toEqual(byId.repo);
+    expect(byPath.repo).toMatchObject({ path: pkg, kind: 'subfolder', main: L.repo });
+    expect(byPath.skills.filter((s) => s.scope === 'project').map((s) => s.key)).toEqual(['pkg-skill', 'proj-skill']);
+  });
+
+  it('a worktree with its own .claude/skills lists only those', () => {
+    skill(path.join(L.wt, '.claude', 'skills', 'wt-skill'), 'wt');
+    expect(repos.inventory(L.wt, 'default').skills.filter((s) => s.scope === 'project').map((s) => s.key)).toEqual(['wt-skill']);
+  });
+
+  it.skipIf(process.platform === 'win32')('skips SKILL.md and settings files that are not plain files', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const fifo = path.join(tmpOutside, 'fifo');
+    execFileSync('mkfifo', [fifo]);
+    fs.mkdirSync(path.join(L.repo, '.claude', 'skills', 'piped'), { recursive: true });
+    fs.symlinkSync(fifo, path.join(L.repo, '.claude', 'skills', 'piped', 'SKILL.md'));
+    fs.mkdirSync(path.join(L.plain, '.claude'), { recursive: true });
+    fs.symlinkSync(fifo, path.join(L.plain, '.claude', 'settings.local.json'));
+    const list = await repos.discover({ live: noLive });
+    expect(byPath(list, L.plain).invalidLocal).toMatch(/not a plain file/);
+    expect(repos.inventory(L.repo, 'default').skills.some((s) => s.key === 'piped')).toBe(false);
   });
 
   it('defaults to the profile that last used the folder, and rejects unknown ones', () => {
@@ -277,6 +307,42 @@ describe('effective', () => {
     const eff = repos.effective(L.wt, 'default');
     expect(eff.files.local.path).toBe(path.join(L.repo, '.claude', 'settings.local.json'));
     expect(row(eff, 'proj-skill').effective).toBe('on');
+  });
+
+  it('a worktree reads its own settings.json, never the main checkout\'s', () => {
+    const eff = repos.effective(L.wt, 'default');
+    expect(eff.files.project.path).toBe(path.join(L.wt, '.claude', 'settings.json'));
+    expect(row(eff, 'alpha')).toMatchObject({ values: { user: 'off' }, effective: 'off', source: 'user' });
+  });
+
+  it('a worktree with its own settings.local.json: both apply, the main checkout\'s wins', () => {
+    write(path.join(L.wt, '.claude', 'settings.json'), { skillOverrides: { alpha: 'name-only' } });
+    write(path.join(L.wt, '.claude', 'settings.local.json'), { skillOverrides: { 'proj-skill': 'off', 'dir-x': 'off' } });
+    const eff = repos.effective(L.wt, 'default');
+    expect(eff.files.own.path).toBe(path.join(L.wt, '.claude', 'settings.local.json'));
+    expect(eff.files.local.path).toBe(path.join(L.repo, '.claude', 'settings.local.json'));
+    expect(row(eff, 'proj-skill')).toMatchObject({ values: { own: 'off', local: 'on' }, effective: 'on', source: 'local' });
+    expect(row(eff, 'dir-x')).toMatchObject({ values: { own: 'off' }, effective: 'off', source: 'own' });
+    expect(row(eff, 'alpha')).toMatchObject({ effective: 'name-only', source: 'project' });
+  });
+
+  it('a worktree whose main checkout is home is read-only', async () => {
+    const dot = path.join(home, 'dotwt');
+    fs.mkdirSync(path.join(home, '.git', 'worktrees', 'dotwt'), { recursive: true });
+    write(path.join(dot, '.git'), `gitdir: ${path.join(home, '.git', 'worktrees', 'dotwt')}\n`);
+    write(path.join(home, '.git', 'worktrees', 'dotwt', 'gitdir'), `${path.join(dot, '.git')}\n`);
+    write(path.join(L.work, '.claude.json'), { projects: { [dot]: {} } });
+    const eff = repos.effective(dot, 'default');
+    expect(eff.repo).toMatchObject({ kind: 'worktree', main: home, readOnly: expect.stringMatching(/home/) });
+    expect(eff.skills.every((s) => s.locked)).toBe(true);
+    expect(byPath(await repos.discover({ live: noLive }), dot).readOnly).toMatch(/home/);
+  });
+
+  it('enabledPlugins that is not an object of booleans makes Claude ignore the file', async () => {
+    write(path.join(L.repo, '.claude', 'settings.local.json'), { enabledPlugins: 'x', skillOverrides: { alpha: 'on' } });
+    expect(byPath(await repos.discover({ live: noLive }), L.repo).invalidLocal).toMatch(/enabledPlugins/);
+    const eff = repos.effective(L.repo, 'default');
+    expect(row(eff, 'alpha')).toMatchObject({ effective: 'name-only', locked: true });
   });
 
   it('never returns env, header or secret values', () => {

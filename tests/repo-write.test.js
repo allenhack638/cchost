@@ -4,7 +4,7 @@ import path from 'node:path';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -37,6 +37,12 @@ const noLive = async () => [];
 const set = (params, { dryRun = false, live = noLive } = {}) => actions.ACTIONS['repo-set'](params, { dryRun, live });
 const texts = (lines) => lines.map((l) => l.text).join('\n');
 const undoId = (lines) => /cchost restore (\S+)/.exec(texts(lines))[1];
+const addProject = (p) => {
+  const f = path.join(home, '.claude.json');
+  const data = JSON.parse(fs.readFileSync(f, 'utf8'));
+  data.projects[p] = {};
+  write(f, data);
+};
 
 function fixture() {
   const code = path.join(home, 'code');
@@ -275,6 +281,72 @@ describe.skipIf(isWin)('repo-set refuses', () => {
   });
 });
 
+describe.skipIf(isWin)('repo-set: main checkouts, subfolders and git edge cases', () => {
+  const alphaOff = (repoId, extra = {}) => set({ repoId, changes: [{ kind: 'skill', key: 'alpha', value: 'off' }], ...extra });
+
+  it('a worktree whose main checkout is home is read-only; restore will not write home either', async () => {
+    git(home, 'init', '-q');
+    git(home, 'commit', '-q', '--allow-empty', '-m', 'init');
+    const dot = path.join(home, 'dotwt');
+    git(home, 'worktree', 'add', '-q', dot);
+    addProject(dot);
+    await expect(alphaOff(id(dot), { excludeLocal: true })).rejects.toThrow(/read-only/);
+    expect(fs.existsSync(path.join(home, '.claude', 'settings.local.json'))).toBe(false);
+    expect(() => backup.begin('x').touch(path.join(home, '.claude', 'settings.local.json'), { kind: 'repo-local' })).toThrow(/home/);
+  });
+
+  it('a subfolder of a repo writes the git root\'s file, and a tracked one needs allowTracked', async () => {
+    const pkg = path.join(L.repo, 'pkg');
+    fs.mkdirSync(pkg);
+    addProject(pkg);
+    write(local(), { skillOverrides: {} });
+    git(L.repo, 'add', '-f', '.claude/settings.local.json');
+    const preview = await set({ repoId: id(pkg), changes: [{ kind: 'skill', key: 'alpha', value: 'off' }] }, { dryRun: true });
+    expect(preview.find((l) => l.code === 'tracked')).toMatchObject({ kind: 'warn' });
+    await expect(alphaOff(id(pkg))).rejects.toThrow(/allowTracked/);
+    await alphaOff(id(pkg), { allowTracked: true });
+    expect(readLocal()).toEqual({ skillOverrides: { alpha: 'off' } });
+    expect(fs.existsSync(path.join(pkg, '.claude'))).toBe(false);
+  });
+
+  it('a .git file (separate git dir): no exclude offer, and apply still finishes with an undo id', async () => {
+    const sep = path.join(home, 'code', 'sep');
+    execFileSync('git', ['init', '-q', `--separate-git-dir=${path.join(outside, 'sep.git')}`, sep], { stdio: 'pipe' });
+    addProject(sep);
+    const preview = await set({ repoId: id(sep), changes: [{ kind: 'skill', key: 'alpha', value: 'off' }] }, { dryRun: true });
+    expect(preview.some((l) => l.code === 'not-ignored')).toBe(false);
+    expect(texts(preview)).not.toMatch(/info\/exclude/);
+    const lines = await alphaOff(id(sep), { excludeLocal: true });
+    expect(readLocal(sep)).toEqual({ skillOverrides: { alpha: 'off' } });
+    expect(undoId(lines)).toBeTruthy();
+  });
+
+  it('a worktree with its own .claude: preview says both files apply and the main checkout\'s wins', async () => {
+    write(local(L.wt), { skillOverrides: { proj: 'off' } });
+    const lines = await set({ repoId: id(L.wt), changes: [{ kind: 'skill', key: 'alpha', value: 'on' }] }, { dryRun: true });
+    expect(texts(lines)).not.toMatch(/may not read/);
+    expect(texts(lines)).toMatch(/own settings\.local\.json also applies; the main checkout's wins/);
+  });
+
+  it('a conflict after cchost wrote keeps the backup and says how to undo', async () => {
+    write(local(), { skillOverrides: { alpha: 'on' } });
+    const real = jsonfile.patchJson;
+    const spy = vi.spyOn(jsonfile, 'patchJson').mockImplementation((...args) => {
+      real(...args);
+      throw Object.assign(new Error('changed right after'), { code: 'ECONFLICT', status: 409, written: true });
+    });
+    try {
+      await expect(alphaOff(id(L.repo))).rejects.toThrow(/cchost restore \S+/);
+    } finally {
+      spy.mockRestore();
+    }
+    const last = backup.list()[0];
+    expect(last.entries[0].path).toBe(local());
+    await actions.ACTIONS.restore({ id: last.id }, { dryRun: false });
+    expect(readLocal()).toEqual({ skillOverrides: { alpha: 'on' } });
+  });
+});
+
 function request(port, { method = 'GET', path: p = '/', headers = {}, body } = {}) {
   return new Promise((resolve, reject) => {
     const req = http.request({ host: '127.0.0.1', port, method, path: p, headers }, (res) => {
@@ -327,12 +399,12 @@ describe.skipIf(isWin)('repo routes', () => {
   });
 
   it('GET /api/repo says whether git tracks the local file, without running fsmonitor', async () => {
-    expect((await get(`/api/repo?id=${id(L.repo)}`)).json.git).toEqual({ tracked: false, ignored: false });
+    expect((await get(`/api/repo?id=${id(L.repo)}`)).json.git).toEqual({ tracked: false, ignored: false, canExclude: true });
     expect((await get(`/api/repo?id=${id(L.plain)}`)).json.git).toBe(null);
     write(local(), { skillOverrides: { alpha: 'on' } });
     git(L.repo, 'add', '-f', '.claude/settings.local.json');
     fs.rmSync(L.marker, { force: true });
-    expect((await get(`/api/repo?id=${id(L.wt)}`)).json.git).toEqual({ tracked: true, ignored: null });
+    expect((await get(`/api/repo?id=${id(L.wt)}`)).json.git).toEqual({ tracked: true, ignored: null, canExclude: true });
     await get('/api/repos');
     expect(fs.existsSync(L.marker)).toBe(false);
   });

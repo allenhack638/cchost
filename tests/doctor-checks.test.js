@@ -132,6 +132,10 @@ describe('settings validator', () => {
     expect(settings.problem({ skillOverrides: { good: 'off', bad: 'disabled' } })).toMatch(/skillOverrides "bad" is "disabled"/);
     expect(settings.problem({ skillOverrides: ['x'] })).toMatch(/skillOverrides/);
     expect(settings.problem({ skillOverrides: { x: false } })).toMatch(/skillOverrides "x"/);
+    expect(settings.problem({ enabledPlugins: { 'a@b': true, 'c@d': false, 'e@f': ['x'] } })).toBe(null);
+    expect(settings.problem({ enabledPlugins: 'x' })).toMatch(/enabledPlugins/);
+    expect(settings.problem({ enabledPlugins: { 'a@b': null } })).toMatch(/enabledPlugins "a@b"/);
+    expect(settings.problem({ enabledPlugins: { 'a@b': 'yes' } })).toMatch(/enabledPlugins "a@b"/);
   });
 
   it('lists every settings file once, by file identity', () => {
