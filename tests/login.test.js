@@ -247,6 +247,13 @@ describe.skipIf(isWin)('login move (Keychain)', () => {
     expect(claudeJson('b').oauthAccount.emailAddress).toBe('bob@example.com');
   });
 
+  it('keeps the copy when the source cannot be put back after a failed delete', async () => {
+    setup();
+    faults({ deleteThenFail: [svc('a')], failWrite: [svc('a')] });
+    await expect(login.apply('move', ['a', 'b'], mac)).rejects.toThrow(/Undoing it failed too/);
+    expect(items()[svc('b')].secret).toBe(loginJson(TOKEN_A));
+  });
+
   it('cchost restore puts both logins and both .claude.json back', async () => {
     setup();
     const lines = await login.apply('move', ['a', 'b'], mac);
@@ -323,6 +330,18 @@ describe.skipIf(isWin)('login move (Keychain)', () => {
     await expect(backup.restore(id)).rejects.toThrow(/too large/);
     expect(items()).toEqual(swapped);
     expect(argvLog()).not.toMatch(/x{100}/);
+  });
+
+  it('a restore checks the current logins it saves for undo fit too', async () => {
+    setup({ bLogin: true });
+    const lines = await login.apply('swap', ['a', 'b'], mac);
+    const id = /cchost restore (\S+)/.exec(JSON.stringify(lines))[1];
+    putItems({ ...items(), [svc('a')]: { account: 'me', secret: JSON.stringify({ claudeAiOauth: { refreshToken: 'y'.repeat(2100) } }) } });
+    const now = items();
+    const count = backup.list().length;
+    await expect(backup.restore(id)).rejects.toThrow(/too large/);
+    expect(items()).toEqual(now);
+    expect(backup.list().length).toBe(count);
   });
 
   it('a restore that cannot be undone names the backup that holds the state before it', async () => {
@@ -421,6 +440,21 @@ describe.skipIf(isWin)('login move (.credentials.json, Linux and Windows)', () =
     try {
       await login.apply('move', ['a', 'b'], lin);
       expect(spy).toHaveBeenCalledWith(cred('b'));
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('restore secures the .credentials.json it puts back', async () => {
+    makeProfile('a', { email: 'alice@example.com' });
+    makeProfile('b');
+    fs.writeFileSync(cred('a'), loginJson(TOKEN_A), { mode: 0o600 });
+    const lines = await login.apply('move', ['a', 'b'], lin);
+    const id = /cchost restore (\S+)/.exec(JSON.stringify(lines))[1];
+    const spy = vi.spyOn(createRequire(import.meta.url)('../lib/env.js'), 'secureFile');
+    try {
+      await backup.restore(id);
+      expect(spy).toHaveBeenCalledWith(cred('a'));
     } finally {
       spy.mockRestore();
     }

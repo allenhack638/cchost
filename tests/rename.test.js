@@ -208,6 +208,15 @@ describe.skipIf(isWin)('rename (Keychain)', () => {
     expect(readJson(path.join(dirOf('work'), '.cchost-index', 's1.json')).accounts).toEqual({ work: 5 });
   });
 
+  it('a rollback leaves index records the rename did not change alone', async () => {
+    setup();
+    extract(dirOf('other'), 's9', { client: 2 });
+    faults({ failDelete: [svc('work')] });
+    await expect(rename.apply('work', 'client', mac)).rejects.toThrow(/Nothing was changed/);
+    expect(readJson(path.join(dirOf('other'), '.cchost-index', 's9.json')).accounts).toEqual({ client: 2 });
+    expect(readJson(path.join(dirOf('work'), '.cchost-index', 's1.json')).accounts).toEqual({ work: 5 });
+  });
+
   it('puts the old item back when its delete went through but reported a failure', async () => {
     setup();
     const before = snapshot();
