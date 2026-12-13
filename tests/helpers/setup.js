@@ -25,3 +25,6 @@ exit 44
   process.env.PATH = `${dir}${path.delimiter}${process.env.PATH || ''}`;
   afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 }
+
+// No test reads the machine's managed settings: point them at nothing.
+process.env.CCHOST_MANAGED_SETTINGS = path.join(os.tmpdir(), 'cc-no-managed-settings', 'managed-settings.json');

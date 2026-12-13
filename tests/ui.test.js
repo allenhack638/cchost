@@ -84,6 +84,8 @@ describe('cchost ui server', () => {
     expect(page).toContain("api('/api/repos')");
     expect(page).toContain('/api/repo?');
     expect(page).toContain("action: 'repo-set'");
+    expect(page).toContain("tab('mcp', 'MCP', d.mcp.length)");
+    expect(page).toContain("kind === 'mcp' ? ['inherit', 'off']");
   });
 
   it('issues an HttpOnly, SameSite=Strict session cookie on sign-in', async () => {

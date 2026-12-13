@@ -75,7 +75,7 @@ cchost ui                   # see and change everything in your browser
 
 ## Web view
 
-`cchost ui` opens a local page that shows every profile, what each one shares with `~/.claude/`, its login and endpoint, and the doctor results. You can add and remove profiles, switch a group between shared and private, copy from `~/.claude/` and apply doctor fixes from the page. Every change shows a per-resource preview first (the same result as `--dry-run`) and, once applied, lists each step it took; the Activity view keeps the history for the session. The **Repos** page lists every folder Claude Code has run in and lets you turn each skill and plugin on or off for one folder; it writes only the folder's (or its main checkout's) `.claude/settings.local.json`, after a preview.
+`cchost ui` opens a local page that shows every profile, what each one shares with `~/.claude/`, its login and endpoint, and the doctor results. You can add and remove profiles, switch a group between shared and private, copy from `~/.claude/` and apply doctor fixes from the page. Every change shows a per-resource preview first (the same result as `--dry-run`) and, once applied, lists each step it took; the Activity view keeps the history for the session. The **Repos** page lists every folder Claude Code has run in and lets you turn each skill, plugin and MCP server on or off for one folder; it writes only the folder's (or its main checkout's) `.claude/settings.local.json`, after a preview.
 
 Sign-in works like rclone's web GUI. `cchost ui` prints a username (`cchost`) and a random password that is new every run, then opens your browser with a one-time sign-in link (valid 2 minutes). The browser keeps an HttpOnly session cookie that lasts 8 hours (`--session=30m|8h|2d`) or until `cchost ui` stops; the sidebar's Sign out ends it early. Wrong passwords are rate-limited.
 
@@ -112,7 +112,7 @@ In Doctor, every issue with an automatic fix has its own **Fix** button with a p
 | `cchost status [--json]` | Everything at a glance: versions, accounts, logins, MCP servers, issues, and suggested next steps. |
 | `cchost mcp list\|copy\|remove\|sync` | MCP servers across profiles. See [MCP servers](#mcp-servers). |
 | `cchost token <profile>` | Set a custom endpoint's token with hidden input (`--stdin` for scripts). |
-| `cchost repos` / `cchost repo <path> [--profile=<name>]` | Every folder Claude has used, and which skills and plugins load in each. See [Folders, skills and plugins](#folders-skills-and-plugins). |
+| `cchost repos` / `cchost repo <path> [--profile=<name>]` | Every folder Claude has used, and which skills, plugins and MCP servers load in each. See [Folders, skills and plugins](#folders-skills-and-plugins). |
 | `cchost backups` / `cchost restore <id> [--dry-run]` | List and undo cchost's changes to config files. |
 | `cchost agent [topic]` / `cchost skill install` | Guides and skills for AI agents. See [Set up with your AI agent](#set-up-with-your-ai-agent). |
 | `cchost use <profile> [...args]` | Launch Claude under that profile. Extra args are forwarded to `claude`. |
@@ -209,6 +209,8 @@ cchost repo . --profile=work --json
 ```
 
 For each skill (keyed by folder name) and plugin, `cchost repo` shows the value in your user settings, the team's `.claude/settings.json` and the folder's `.claude/settings.local.json`, and the one Claude uses (local beats team beats user). Plugin skills follow their plugin's switch. In a worktree or a repo's subfolder, Claude also reads the main checkout's (or git root's) `.claude/settings.local.json`, which wins over the folder's own. Home is read-only, because its `.claude/settings.local.json` is your user settings. If a settings file has a value Claude rejects, Claude ignores the whole file, and `cchost repo` says so. To change them, use the web view's Repos page.
+
+MCP servers (user, local, `.mcp.json` and plugin ones, named `plugin:<plugin>:<server>`) are listed with their status, without env or header values. Turning one off in the Repos page adds it to `deniedMcpServers` in the folder's `.claude/settings.local.json`, so it never starts there. A deny in your user, the team's or managed settings can't be undone from one folder, so those rows are locked.
 
 ## Pinned folders
 

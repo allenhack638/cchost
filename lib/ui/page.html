@@ -971,7 +971,10 @@ details.check-group[open]::details-content, details.entry[open]::details-content
   const pendingBy = new Map(); // repo id -> Map(kind + key -> { kind, key, value })
   const SKILL_VALUES = ['on', 'name-only', 'user-invocable-only', 'off'];
   const SOURCE_TEXT = { user: 'you', project: 'team', own: 'this folder\'s own file', local: 'this folder', default: 'default' };
-  const SCOPE_TEXT = { user: 'yours', project: 'team', other: 'not on disk', plugin: 'plugin' };
+  const SCOPE_TEXT = { user: 'yours', project: 'team', other: 'not on disk', plugin: 'plugin', local: 'this folder, this profile' };
+  const MCP_TEXT = { on: 'on', denied: 'off', 'denied-locked': 'off', 'disabled-for-project': 'disabled for project', 'tools-hidden': 'on, tools hidden', 'plugin-off': 'off (plugin off)' };
+  const TAB_TEXT = { skills: 'skills', plugins: 'plugins', mcp: 'MCP servers' };
+  const rowKey = (kind, row) => (kind === 'plugin' ? row.id : row.key);
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const showVal = (v) => (v === undefined ? '—' : v === true ? 'on' : v === false ? 'off' : Array.isArray(v) ? `list: ${v.join(',')}` : String(v));
 
@@ -1023,7 +1026,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
   };
   const pkey = (kind, key) => `${kind}\u0000${key}`;
   function localOf(kind, row) {
-    const p = pending().get(pkey(kind, kind === 'skill' ? row.key : row.id));
+    const p = pending().get(pkey(kind, rowKey(kind, row)));
     if (p) return p.value;
     return row.values.local === undefined ? 'inherit' : row.values.local;
   }
@@ -1039,6 +1042,10 @@ details.check-group[open]::details-content, details.entry[open]::details-content
       return { v: e.v ? 'on' : 'off', src: e.src };
     }
     if (row.locked) return { v: row.effective, src: row.source };
+    if (kind === 'mcp') {
+      const st = localOf(kind, row) === 'off' ? 'denied' : row.ifInherit;
+      return { v: MCP_TEXT[st], src: st === 'denied' ? 'local' : null };
+    }
     const val = (v) => (kind !== 'plugin' ? v : !row.installed ? null : Array.isArray(v) || v);
     const local = localOf(kind, row);
     if (local !== 'inherit') return { v: val(local), src: 'local' };
@@ -1048,7 +1055,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
   // A skill row shows "after apply" when it or (for a plugin skill) its plugin has a pending change.
   function rowPending(kind, row) {
     if (kind === 'skill' && row.scope === 'plugin') { const p = pluginOf(row); return Boolean(p && !p.locked && pending().has(pkey('plugin', p.id))); }
-    return !row.locked && pending().has(pkey(kind, kind === 'skill' ? row.key : row.id));
+    return !row.locked && pending().has(pkey(kind, rowKey(kind, row)));
   }
   function setPending(kind, key, value, row) {
     const orig = row.values.local === undefined ? 'inherit' : row.values.local;
@@ -1110,16 +1117,18 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     if (row.locked) return valCell(row.values.local);
     const cur = localOf(kind, row);
     const val = kind === 'plugin' && cur !== 'inherit' ? (Array.isArray(cur) ? 'list' : cur ? 'on' : 'off') : cur;
-    const opts = kind === 'skill' ? ['inherit', ...SKILL_VALUES] : ['inherit', 'on', 'off'];
+    const opts = kind === 'skill' ? ['inherit', ...SKILL_VALUES] : kind === 'mcp' ? ['inherit', 'off'] : ['inherit', 'on', 'off'];
     // A list set in this file is kept as is; it can only be replaced or removed.
     const list = kind === 'plugin' && Array.isArray(row.values.local) ? `<option value="list"${val === 'list' ? ' selected' : ''}>${esc(showVal(row.values.local))}</option>` : '';
-    return `<td><span class="select"><select class="input sm" data-pending="${kind}" data-key="${esc(kind === 'skill' ? row.key : row.id)}" aria-label="This folder: ${esc(label)}">${opts.map((o) => `<option value="${o}"${o === val ? ' selected' : ''}>${o}</option>`).join('')}${list}</select>${icon('updown')}</span></td>`;
+    return `<td><span class="select"><select class="input sm" data-pending="${kind}" data-key="${esc(rowKey(kind, row))}" aria-label="This folder: ${esc(label)}">${opts.map((o) => `<option value="${o}"${o === val ? ' selected' : ''}>${o}</option>`).join('')}${list}</select>${icon('updown')}</span></td>`;
   }
   function effCell(kind, row) {
     const e = after(kind, row);
     const isPending = rowPending(kind, row);
-    const text = e.v === null ? 'not installed' : showVal(e.v);
-    return `<td><span class="eff"><b class="${text === 'off' || e.v === null ? 'off' : ''}">${esc(text)}</b><span class="src">${isPending ? 'after apply · ' : ''}from ${esc(SOURCE_TEXT[e.src] || e.src)}</span>${row.locked ? `<span class="why">${icon('lock')}${esc(row.reason)}</span>` : ''}</span></td>`;
+    const text = e.v === null ? 'not installed' : kind === 'mcp' ? (row.locked ? MCP_TEXT[row.status] : e.v) : showVal(e.v);
+    const from = e.src ? `from ${esc(SOURCE_TEXT[e.src] || e.src)}` : '';
+    const src = isPending || from ? `<span class="src">${isPending ? `after apply${from ? ' · ' : ''}` : ''}${from}</span>` : '';
+    return `<td><span class="eff"><b class="${/^off|^disabled/.test(text) || e.v === null ? 'off' : ''}">${esc(text)}</b>${src}${row.locked ? `<span class="why">${icon('lock')}${esc(row.reason)}</span>` : ''}</span></td>`;
   }
   function skillRow(s, nested) {
     const isPending = rowPending('skill', s);
@@ -1131,30 +1140,40 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     return `<tr class="${isPending ? 'pending' : ''}"><th scope="row" class="nm"><b>${esc(p.name)}</b> <code>@${esc(p.marketplace)}</code>${p.version ? `<span class="tag">${esc(p.version)}</span>` : ''}<span class="desc" title="${esc(p.installedIn.join(', '))}">installed for ${esc(p.installedIn.join(', ') || 'nobody')}${p.installed ? '' : ` · not for ${esc(repoUi.profile)}`}</span></th>
       ${valCell(p.values.user)}${valCell(p.values.project)}${ownCell(p)}${folderCell('plugin', p, p.id)}${effCell('plugin', p)}</tr>`;
   }
+  function mcpRow(s) {
+    const isPending = rowPending('mcp', s);
+    const what = s.transport === 'stdio' ? [s.command, ...s.args].filter(Boolean).join(' ') : s.url || s.transport;
+    return `<tr class="${isPending ? 'pending' : ''}"><th scope="row" class="nm"><b>${esc(s.name)}</b>${s.key !== s.name ? ` <code>${esc(s.key)}</code>` : ''}<span class="tag">${esc(SCOPE_TEXT[s.scope] || s.scope)}</span><span class="tag">${esc(s.transport)}</span><span class="desc" title="${esc(what)}">${esc(what)}</span></th>
+      ${valCell(s.values.user)}${valCell(s.values.project)}${ownCell(s)}${folderCell('mcp', s, s.key)}${effCell('mcp', s)}</tr>`;
+  }
   function matches(text) { const f = repoUi.filter.trim().toLowerCase(); return !f || text.toLowerCase().includes(f); }
   function visibleRows(d) {
-    if (repoUi.tab === 'skills') return { skills: d.skills.filter((s) => s.scope !== 'plugin' && matches(`${s.key} ${s.label} ${s.description}`)), plugins: [] };
+    if (repoUi.tab === 'skills') return { skills: d.skills.filter((s) => s.scope !== 'plugin' && matches(`${s.key} ${s.label} ${s.description}`)), plugins: [], mcp: [] };
+    if (repoUi.tab === 'mcp') return { skills: [], plugins: [], mcp: d.mcp.filter((s) => matches(`${s.key} ${s.scope} ${s.command || ''} ${s.url || ''}`)) };
     const plugins = d.plugins.filter((p) => matches(p.id) || d.skills.some((s) => s.plugin === p.id && matches(`${s.key} ${s.label} ${s.description}`)));
-    return { skills: [], plugins };
+    return { skills: [], plugins, mcp: [] };
   }
   function bulkTargets(d) {
     const v = visibleRows(d);
     return [...v.skills.filter((s) => !s.locked && localOf('skill', s) !== 'off').map((s) => ['skill', s.key, 'off', s]),
-      ...v.plugins.filter((p) => !p.locked && localOf('plugin', p) !== false).map((p) => ['plugin', p.id, false, p])];
+      ...v.plugins.filter((p) => !p.locked && localOf('plugin', p) !== false).map((p) => ['plugin', p.id, false, p]),
+      ...v.mcp.filter((s) => !s.locked && localOf('mcp', s) !== 'off').map((s) => ['mcp', s.key, 'off', s])];
   }
   function repoPane() {
     const d = repoUi.detail;
     if (repoUi.error) return `<section class="repo-pane"><div class="banner">${icon('xcircle')}${esc(repoUi.error)}</div></section>`;
-    if (!d) return `<section class="repo-pane"><p class="muted">${repoUi.loading ? 'Reading this folder…' : 'Pick a folder to see its skills and plugins.'}</p></section>`;
+    if (!d) return `<section class="repo-pane"><p class="muted">${repoUi.loading ? 'Reading this folder…' : 'Pick a folder to see its skills, plugins and MCP servers.'}</p></section>`;
     const r = d.repo;
     const tab = (id, label, n) => `<button type="button" role="tab" id="tab-${id}" aria-controls="repo-panel" aria-selected="${repoUi.tab === id}" tabindex="${repoUi.tab === id ? 0 : -1}" data-act="repo-tab" data-tab="${id}">${label}<span class="n">${n}</span></button>`;
     const own = d.skills.filter((s) => s.scope !== 'plugin');
     const v = visibleRows(d);
     const head = `<tr><th scope="col">Name</th><th scope="col">You</th><th scope="col">Team</th>${d.files.own.exists ? '<th scope="col">Own file</th>' : ''}<th scope="col">This folder</th><th scope="col">Effective</th></tr>`;
-    const body = repoUi.tab === 'skills'
-      ? v.skills.map((s) => skillRow(s)).join('')
-      : v.plugins.map((p) => pluginRow(p) + d.skills.filter((s) => s.plugin === p.id).map((s) => skillRow(s, true)).join('')).join('');
-    const empty = repoUi.tab === 'skills' ? (own.length ? 'No skill matches.' : 'No skills here.') : (d.plugins.length ? 'No plugin matches.' : 'No plugins installed for this folder.');
+    const body = repoUi.tab === 'skills' ? v.skills.map((s) => skillRow(s)).join('')
+      : repoUi.tab === 'mcp' ? v.mcp.map(mcpRow).join('')
+        : v.plugins.map((p) => pluginRow(p) + d.skills.filter((s) => s.plugin === p.id).map((s) => skillRow(s, true)).join('')).join('');
+    const empty = repoUi.tab === 'skills' ? (own.length ? 'No skill matches.' : 'No skills here.')
+      : repoUi.tab === 'mcp' ? (d.mcp.length ? 'No MCP server matches.' : `No MCP servers for ${repoUi.profile} here.`)
+        : (d.plugins.length ? 'No plugin matches.' : 'No plugins installed for this folder.');
     const bulk = bulkTargets(d).length;
     const n = pending().size;
     const writable = !r.readOnly && !r.invalidLocal;
@@ -1162,11 +1181,12 @@ details.check-group[open]::details-content, details.entry[open]::details-content
       <div class="repo-head"><div><h2 id="repo-title"><code>${esc(r.display)}</code></h2><p class="meta">${esc(r.kind)}${d.files.local.exists ? ' · has local settings' : ''}</p></div>
         <label class="repo-prof">Profile <span class="select"><select class="input" id="repo-profile">${d.accounts.map((a) => `<option value="${esc(a)}"${a === d.profile ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select>${icon('updown')}</span></label></div>
       <ul class="notes">${repoNotes(d)}</ul>
-      <div class="repo-tools"><div class="seg" role="tablist" aria-label="Show">${tab('skills', 'Skills', own.length)}${tab('plugins', 'Plugins', d.plugins.length)}</div>
-        <input class="input" id="repo-filter" type="search" value="${esc(repoUi.filter)}" placeholder="Filter ${repoUi.tab}" aria-label="Filter ${repoUi.tab}" autocomplete="off" spellcheck="false">
+      <div class="repo-tools"><div class="seg" role="tablist" aria-label="Show">${tab('skills', 'Skills', own.length)}${tab('plugins', 'Plugins', d.plugins.length)}${tab('mcp', 'MCP', d.mcp.length)}</div>
+        <input class="input" id="repo-filter" type="search" value="${esc(repoUi.filter)}" placeholder="Filter ${TAB_TEXT[repoUi.tab]}" aria-label="Filter ${TAB_TEXT[repoUi.tab]}" autocomplete="off" spellcheck="false">
         ${writable ? `<button class="btn" type="button" data-act="repo-bulk-off"${bulk ? '' : ' disabled'}>Set ${bulk} shown to off</button>` : ''}</div>
       <div class="table-wrap" id="repo-panel" role="tabpanel" aria-labelledby="tab-${repoUi.tab}">${body ? `<table class="table repo-table"><thead>${head}</thead><tbody>${body}</tbody></table>` : `<p class="muted">${empty}</p>`}</div>
       ${repoUi.tab === 'skills' && d.skills.some((s) => s.scope === 'plugin') ? '<p class="muted">Plugin skills are listed under their plugin in Plugins; turn the plugin on or off to change them.</p>' : ''}
+      ${repoUi.tab === 'mcp' && d.mcp.length ? '<p class="muted">Off adds the server to <code>deniedMcpServers</code>, so it never starts here, for every profile. A deny in your user, the team\'s or managed settings can\'t be undone from this folder.</p>' : ''}
       ${n ? `<div class="changes-bar" role="region" aria-label="Unsaved changes"><span><b>${plural(n, 'change')}</b> to this folder, not applied yet</span>
         <button class="btn ghost" type="button" data-act="repo-discard">Discard</button><button class="btn primary" type="button" data-act="repo-preview">Preview…</button></div>` : ''}
     </section>`;
@@ -1188,7 +1208,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
       askExclude ? `<label><input type="checkbox" id="rs-exclude" ${panelState.excludeLocal ? 'checked' : ''}${busy ? ' disabled' : ''}><span><b>Keep it out of git</b><span>Adds the file to <code>.git/info/exclude</code>, which is never committed. <code>.gitignore</code> is not touched.</span></span></label>` : '',
       askTracked ? `<label><input type="checkbox" id="rs-tracked" ${panelState.allowTracked ? 'checked' : ''}${busy ? ' disabled' : ''}><span><b>Change the committed file anyway</b><span>git tracks it, so the change shows up in git diff for everyone on this repo.</span></span></label>` : '',
     ].join('');
-    return head('Change folder skills and plugins', d ? `<code>${esc(d.repo.display)}</code>` : '') + `<div class="panel-body"><div class="section">
+    return head('Change folder skills, plugins and MCP servers', d ? `<code>${esc(d.repo.display)}</code>` : '') + `<div class="panel-body"><div class="section">
       <p>Every account that opens this folder gets these settings, in new Claude sessions.</p>
       ${checks ? `<div class="checks">${checks}</div>` : ''}
       ${planBox()}</div></div>`;
@@ -1807,7 +1827,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
       const list = bulkTargets(repoUi.detail);
       for (const [kind, key, value, row] of list) setPending(kind, key, value, row);
       renderKeep();
-      announce(`${plural(list.length, repoUi.tab === 'skills' ? 'skill' : 'plugin')} set to off. Not applied yet.`);
+      announce(`${plural(list.length, { skills: 'skill', plugins: 'plugin', mcp: 'MCP server' }[repoUi.tab])} set to off. Not applied yet.`);
     }
     if (act === 'repo-discard') {
       pending().clear();
@@ -1937,7 +1957,8 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     if (!el.dataset.pending || !repoUi.detail) return;
     const kind = el.dataset.pending;
     const key = el.dataset.key;
-    const row = kind === 'skill' ? repoUi.detail.skills.find((s) => s.key === key && s.scope !== 'plugin') : repoUi.detail.plugins.find((p) => p.id === key);
+    const row = kind === 'skill' ? repoUi.detail.skills.find((s) => s.key === key && s.scope !== 'plugin')
+      : kind === 'mcp' ? repoUi.detail.mcp.find((s) => s.key === key) : repoUi.detail.plugins.find((p) => p.id === key);
     if (!row || row.locked) return;
     const value = kind !== 'plugin' || el.value === 'inherit' ? el.value : el.value === 'list' ? row.values.local : el.value === 'on';
     setPending(kind, key, value, row);
