@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { patchJson, hash, fileHash } from '../lib/jsonfile.js';
+import { patchJson, hash, fileHash, readJson, recordReads, withExpect, checkExpect } from '../lib/jsonfile.js';
 
 const isWin = process.platform === 'win32';
 
@@ -137,5 +137,67 @@ describe('patchJson', () => {
 
   it('hashes a missing file like an empty one', () => {
     expect(fileHash(file)).toBe(hash(''));
+  });
+});
+
+describe('preview expect hashes', () => {
+  const conflictOf = (fn) => {
+    try { fn(); } catch (e) { return e; }
+    return null;
+  };
+
+  it('records what a preview read, keyed by real path', async () => {
+    fs.writeFileSync(file, '{"a":1}');
+    const missing = path.join(dir, 'new.json');
+    const { result, expect: seen } = await recordReads(async () => {
+      readJson(file);
+      readJson(missing);
+      return 'done';
+    });
+    expect(result).toBe('done');
+    expect(seen).toEqual({ [fs.realpathSync(file)]: fileHash(file), [path.join(fs.realpathSync(dir), 'new.json')]: hash('') });
+    expect(readJson(file)).toEqual({ a: 1 });
+  });
+
+  it('apply refuses with ECONFLICT when a previewed file changed, before and at write time', async () => {
+    fs.writeFileSync(file, '{"a":1}');
+    const { expect: seen } = await recordReads(() => readJson(file));
+    expect(checkExpect(seen)).toBe(undefined);
+    withExpect(seen, () => patchJson(file, (d) => { d.b = 1; }));
+    expect(JSON.parse(text())).toEqual({ a: 1, b: 1 });
+
+    fs.writeFileSync(file, '{"a":9}');
+    expect(conflictOf(() => checkExpect(seen)).code).toBe('ECONFLICT');
+    const err = conflictOf(() => withExpect(seen, () => patchJson(file, (d) => { d.b = 2; })));
+    expect(err.code).toBe('ECONFLICT');
+    expect(text()).toBe('{"a":9}');
+  });
+
+  it('an apply can write the same previewed file twice', async () => {
+    fs.writeFileSync(file, '{"a":1}');
+    const { expect: seen } = await recordReads(() => readJson(file));
+    withExpect(seen, () => {
+      patchJson(file, (d) => { d.b = 1; });
+      patchJson(file, (d) => { d.c = 1; });
+    });
+    expect(JSON.parse(text())).toEqual({ a: 1, b: 1, c: 1 });
+  });
+
+  it('never reads a path that is not a plain file', () => {
+    if (isWin) return;
+    expect(conflictOf(() => checkExpect({ '/dev/zero': hash('') })).code).toBe('ECONFLICT');
+    expect(conflictOf(() => checkExpect({ [dir]: hash('') })).code).toBe('ECONFLICT');
+  });
+
+  it('a file created since the preview is a conflict too', async () => {
+    const { expect: seen } = await recordReads(() => readJson(file));
+    fs.writeFileSync(file, '{"other":1}');
+    expect(conflictOf(() => checkExpect(seen)).code).toBe('ECONFLICT');
+  });
+
+  it('rejects malformed expect input', () => {
+    expect(() => checkExpect({ 'relative/path': 'x' })).toThrow(/expect/);
+    expect(() => checkExpect([1])).toThrow(/expect/);
+    expect(checkExpect(undefined)).toBe(undefined);
   });
 });
