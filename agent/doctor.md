@@ -22,7 +22,8 @@ Some fixes need confirmation (`--force`, e.g. resetting a corrupt
 | MCP server missing in a profile | `cchost mcp list`, then `cchost agent mcp` |
 | A resource is "missing" or "broken" | `cchost doctor --fix` relinks it |
 | `claude` not found, or "Claude Code install" error | `cchost doctor --fix`, or `cchost update claude` (ask first) |
-| Claude Code update available | `cchost update claude` (ask first) |
+| Claude Code update available | `cchost update claude` (ask first); "pinned at X" means the person held it there: `--unpin` only if they ask |
+| A Claude Code update broke something | `cchost update claude --rollback --dry-run`, then without `--dry-run` (ask first) |
 | "Claude self-update" warning | `cchost doctor --fix` sets `env.DISABLE_AUTOUPDATER="1"` (ask first) |
 | "Claude is ignoring this whole file" | Show the person the bad value; they fix it by hand |
 | Accounts warnings | Explain; never delete Keychain items |

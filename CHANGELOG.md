@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `cchost update claude --version=X.Y.Z|stable|latest` installs a chosen
+  Claude Code version (checked in the npm registry first; going back needs
+  `--force` or a yes; nothing below 2.1.140). `--rollback` reinstalls the
+  version before cchost's last change, stepping back one change per run.
+  `--pin=X` holds Claude Code at a version (plain update stops there; the
+  update notice and doctor say "pinned at X"), `--unpin` removes it. Every
+  change is recorded in `~/.claude-profiles/.claude-versions.json` (0600, last
+  20) before it runs. npm installs run `npm install -g ...@X`, the native
+  install runs `claude install X`; Homebrew and winget get the command to run.
+
 - `cchost repos` lists every folder Claude Code has been used in, by any
   profile: repo, worktree (under its main checkout), subfolder of a repo,
   folder, temp, missing or home (read-only), which profiles used it and when,
