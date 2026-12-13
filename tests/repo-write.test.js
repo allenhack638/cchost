@@ -320,9 +320,21 @@ describe.skipIf(isWin)('repo routes', () => {
     expect(list.json.repos.find((r) => r.path === L.repo)).toMatchObject({ id: id(L.repo), kind: 'repo', worktrees: [{ id: id(L.wt), path: L.wt }], sessions: [] });
     const one = await get(`/api/repo?id=${id(L.repo)}&profile=default`);
     expect(one.status).toBe(200);
-    expect(Object.keys(one.json).sort()).toEqual(['files', 'plugins', 'profile', 'repo', 'sessions', 'skills']);
+    expect(Object.keys(one.json).sort()).toEqual(['accounts', 'files', 'git', 'plugins', 'profile', 'repo', 'sessions', 'skills']);
+    expect(one.json.accounts).toContain('default');
     expect(one.json.skills.find((s) => s.key === 'alpha')).toMatchObject({ values: { user: 'off' }, effective: 'off', locked: false });
     expect(one.json.plugins.find((p) => p.id === 'rplug@rmkt')).toMatchObject({ installed: true });
+  });
+
+  it('GET /api/repo says whether git tracks the local file, without running fsmonitor', async () => {
+    expect((await get(`/api/repo?id=${id(L.repo)}`)).json.git).toEqual({ tracked: false, ignored: false });
+    expect((await get(`/api/repo?id=${id(L.plain)}`)).json.git).toBe(null);
+    write(local(), { skillOverrides: { alpha: 'on' } });
+    git(L.repo, 'add', '-f', '.claude/settings.local.json');
+    fs.rmSync(L.marker, { force: true });
+    expect((await get(`/api/repo?id=${id(L.wt)}`)).json.git).toEqual({ tracked: true, ignored: null });
+    await get('/api/repos');
+    expect(fs.existsSync(L.marker)).toBe(false);
   });
 
   it('GET /api/repo takes ids only', async () => {
