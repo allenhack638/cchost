@@ -63,3 +63,20 @@ describe('setRegistryKey', () => {
     expect(Object.values(profiles.readRegistry().pins)).toEqual(['work']);
   });
 });
+
+describe('profiles exports', () => {
+  it('exports every profiles.<name> that bin/ and lib/ call', () => {
+    const root = path.join(__dirname, '..');
+    const files = ['bin', 'lib', 'lib/cli', 'lib/ui']
+      .map((d) => path.join(root, d))
+      .filter((d) => fs.existsSync(d))
+      .flatMap((d) => fs.readdirSync(d).filter((f) => f.endsWith('.js')).map((f) => path.join(d, f)));
+    const used = new Set();
+    for (const f of files) {
+      const src = fs.readFileSync(f, 'utf8');
+      if (!/const profiles = require\(['"][./]+(lib\/)?profiles['"]\)/.test(src)) continue;
+      for (const m of src.matchAll(/(?<![.\w])profiles\.(\w+)/g)) used.add(m[1]);
+    }
+    expect([...used].filter((name) => !(name in profiles))).toEqual([]);
+  });
+});
