@@ -231,7 +231,7 @@ describe.skipIf(isWin)('rename (Keychain)', () => {
     write(path.join(dirOf('work'), '.credentials.json'), loginJson);
     await rename.apply('work', 'client', mac);
     expect(readJson(path.join(dirOf('client'), '.credentials.json'))).toEqual(JSON.parse(loginJson));
-    expect(argvLog()).not.toMatch(/-i|delete-generic-password/);
+    expect(argvLog()).not.toMatch(/"-i"|delete-generic-password/);
   });
 
   it('refuses a profile with both a Keychain login and a .credentials.json', async () => {
@@ -282,7 +282,7 @@ describe.skipIf(isWin)('rename (Keychain)', () => {
     putItems({});
     await rename.apply('work', 'client', mac);
     expect(fs.existsSync(dirOf('client'))).toBe(true);
-    expect(argvLog()).not.toMatch(/-i|delete-generic-password/);
+    expect(argvLog()).not.toMatch(/"-i"|delete-generic-password/);
   });
 });
 
