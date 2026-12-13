@@ -255,7 +255,8 @@ describe.skipIf(isWin)('rename (Keychain)', () => {
     await expect(rename.apply('work', 'client', { platform: 'darwin', live })).rejects.toThrow(/pid 4242/);
     await expect(rename.apply('work', 'other', mac)).rejects.toThrow(/already exists/);
     await expect(rename.apply('work', 'work', mac)).rejects.toThrow(/already has that name/);
-    await expect(rename.apply('work', 'WORK', mac)).rejects.toThrow(/upper and lower case|already exists/);
+    // Only where folder names ignore case; elsewhere WORK is another name.
+    if (process.platform === 'darwin') await expect(rename.apply('work', 'WORK', mac)).rejects.toThrow(/upper and lower case|already exists/);
     await expect(rename.apply('work', '../x', mac)).rejects.toThrow(/disallowed/);
     await expect(rename.apply('nope', 'x', mac)).rejects.toThrow(/does not exist/);
     profiles.setAlias('me');
@@ -300,7 +301,8 @@ describe('rename (files)', () => {
     expect(lines.find((l) => l.label === 'shell').text).toMatch(/~\/\.bashrc line 1 uses the old name;/);
     expect(lines[0].text).toMatch(/existing account/);
     expect(profiles.getAlias()).toBe('mine');
-    expect(profiles.readRegistry().pins).toEqual({ [repo]: 'mine' });
+    // The key is the folder's real path (Windows may spell it differently).
+    expect(Object.values(profiles.readRegistry().pins)).toEqual(['mine']);
     expect(profiles.readRegistry().renamed).toBeUndefined();
     expect(readJson(path.join(home, '.claude', '.cchost-index', 's3.json')).accounts).toEqual({ mine: 1 });
   });
@@ -321,7 +323,7 @@ describe('rename (files)', () => {
     const text = lines.map((l) => l.text).join('\n');
     expect(text).toMatch(/~\/\.zshrc line 2, 3, 5 use the old name or path/);
     expect(text).toMatch(/config\.fish line 1 uses/);
-    expect(text).toMatch(/repo\/\.cchost still says "work"/);
+    expect(text).toMatch(/repo[\\/]\.cchost still says "work"/);
     expect(text).toMatch(/CLAUDE_CONFIG_DIR set to the old path/);
     expect(text).not.toMatch(/alias cw/);
     expect(fs.readFileSync(path.join(home, '.zshrc'), 'utf8')).toMatch(/profiles\/work$/m);
