@@ -243,6 +243,24 @@ describe('Claude self-update check and autoupdate-off', () => {
     expect(doctor.checkSelfUpdate().fix).toBeFalsy();
   });
 
+  it('a settings.json holding [] or null is left alone and never blocks the other files', async () => {
+    makeProfile('a');
+    const arr = makeProfile('arr', { sharedSettings: false });
+    const nul = makeProfile('nul', { sharedSettings: false });
+    fs.writeFileSync(path.join(arr, 'settings.json'), '[]');
+    fs.writeFileSync(path.join(nul, 'settings.json'), 'null');
+    const targets = settings.selfUpdateTargets();
+    expect(targets.filter((t) => t.invalid)).toHaveLength(2);
+    const preview = actions.ACTIONS['autoupdate-off']({}, { dryRun: true });
+    expect(preview.filter((l) => l.kind === 'change')).toHaveLength(1);
+    expect(preview.filter((l) => l.kind === 'warn')).toHaveLength(2);
+    const check = doctor.checkSelfUpdate();
+    await check.fix.apply(() => {});
+    expect(JSON.parse(fs.readFileSync(path.join(pool(), 'settings.json'), 'utf8')).env.DISABLE_AUTOUPDATER).toBe('1');
+    expect(fs.readFileSync(path.join(arr, 'settings.json'), 'utf8')).toBe('[]');
+    expect(fs.readFileSync(path.join(nul, 'settings.json'), 'utf8')).toBe('null');
+  });
+
   it('plain doctor never writes it', async () => {
     makeProfile('a');
     await capture(() => cli.run(['doctor']));

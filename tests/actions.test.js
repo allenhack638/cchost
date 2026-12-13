@@ -61,10 +61,52 @@ describe('doctor fixes', () => {
       { name: 'c', fix: { safe: true, apply: async () => { seen.push(['c', lock.isStateLocked()]); } } },
     ];
     let out = '';
-    const applied = await doctor.applyFixes(results, false, async () => 'y', (t) => { out += t; });
+    const r = await doctor.applyFixes(results, false, async () => 'y', (t) => { out += t; });
     expect(seen).toEqual([['a', true], ['c', true]]);
-    expect(applied).toBe(2);
+    expect(r.applied).toBe(2);
+    expect(r.failed).toEqual([{ name: 'b', message: 'boom' }]);
     expect(out).toMatch(/b.*boom/);
     expect(lock.isStateLocked()).toBe(false);
+  });
+
+  it('a stale-preview conflict stops the fixes and propagates', async () => {
+    const errors = require('../lib/errors.js');
+    const seen = [];
+    const results = [
+      { name: 'a', fix: { safe: true, apply: async () => { throw errors.conflict('changed'); } } },
+      { name: 'b', fix: { safe: true, apply: async () => { seen.push('b'); } } },
+    ];
+    await expect(doctor.applyFixes(results, false, async () => 'y', () => {}))
+      .rejects.toMatchObject({ code: 'ECONFLICT' });
+    expect(seen).toEqual([]);
+    expect(lock.isStateLocked()).toBe(false);
+  });
+
+  it('the web fix reports failed fixes as errors and lets conflicts through', async () => {
+    const errors = require('../lib/errors.js');
+    vi.spyOn(doctor, 'runChecks').mockReturnValue([
+      { name: 'good', status: 'warn', fix: { safe: true, apply: async (w) => { w('  done\n'); } } },
+      { name: 'bad', status: 'warn', fix: { safe: true, apply: async () => { throw new Error('boom'); } } },
+    ]);
+    const lines = await actions.ACTIONS['doctor-fix']({}, { dryRun: false });
+    expect(lines.filter((l) => l.kind === 'error').map((l) => l.text)).toEqual([expect.stringMatching(/bad.*boom/)]);
+    expect(lines.some((l) => l.kind === 'change' && /boom/.test(l.text))).toBe(false);
+
+    doctor.runChecks.mockReturnValue([
+      { name: 'x', status: 'warn', fix: { safe: true, apply: async () => { throw errors.conflict('changed'); } } },
+    ]);
+    await expect(actions.ACTIONS['doctor-fix']({}, { dryRun: false })).rejects.toMatchObject({ code: 'ECONFLICT' });
+  });
+
+  it('doctor --fix exits non-zero and lists failures when a fix fails', async () => {
+    vi.spyOn(doctor, 'runChecks').mockReturnValue([
+      { group: 'g', name: 'bad', status: 'info', message: 'm', fix: { safe: true, apply: async () => { throw new Error('boom'); } } },
+    ]);
+    let out = '';
+    vi.spyOn(process.stdout, 'write').mockImplementation((t) => { out += t; return true; });
+    const code = await doctor.runDoctor({ fix: true, force: false, json: false, prompt: async () => 'y' });
+    expect(code).not.toBe(0);
+    expect(out).toMatch(/failed/i);
+    expect(out).toMatch(/bad.*boom/);
   });
 });
