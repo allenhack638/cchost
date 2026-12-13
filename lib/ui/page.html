@@ -280,6 +280,7 @@ a.btn { text-decoration: none; }
 .status.ok { color: var(--ok); }
 .status.warn { color: var(--warn); }
 .status.error { color: var(--err); }
+.status.info { color: var(--primary); }
 .check-group { margin-bottom: 4px; }
 .check-group[open] { margin-bottom: 16px; }
 .check-group summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 6px 0; margin-bottom: 6px; cursor: pointer; font-size: 13px; }
@@ -965,7 +966,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     const groups = [...new Set(doctor.map((c) => c.group))];
     const summary = errs || warns
       ? `<span class="status ${errs ? 'error' : 'warn'}">${icon(errs ? 'xcircle' : 'alert')}${errs} error${errs === 1 ? '' : 's'}, ${warns} warning${warns === 1 ? '' : 's'}</span>`
-      : `<span class="status ok">${icon('check')}All ${doctor.length} checks passed</span>`;
+      : `<span class="status ok">${icon('check')}No problems in ${doctor.length} checks</span>`;
     return `<div class="summary">${summary}
         <span class="spacer"></span>
         <button class="btn" type="button" data-act="rerun">${icon('refresh')}Run again</button>
@@ -973,10 +974,11 @@ details.check-group[open]::details-content, details.entry[open]::details-content
       </div>
       ${groups.map((g) => {
         const checks = doctor.filter((c) => c.group === g);
-        const issues = checks.filter((c) => c.status !== 'ok').length;
+        const issues = checks.filter((c) => c.status === 'warn' || c.status === 'error').length;
         // Passing groups collapse; groups with issues open with issues first.
         const ordered = [...checks].sort((a, b) => (a.status === 'ok') - (b.status === 'ok'));
-        return `<details class="check-group"${issues ? ' open' : ''}><summary><h2>${esc(g)}</h2><span class="status ${issues ? 'warn' : 'ok'}">${issues ? `${issues} to look at` : `${checks.length} passed`}</span></summary><table class="table"><tbody>${ordered.map((c) => `
+        const notes = checks.length - issues - checks.filter((c) => c.status === 'ok').length;
+        return `<details class="check-group"${issues ? ' open' : ''}><summary><h2>${esc(g)}</h2><span class="status ${issues ? 'warn' : 'ok'}">${issues ? `${issues} to look at` : notes ? `${notes} note${notes === 1 ? '' : 's'}` : `${checks.length} passed`}</span></summary><table class="table"><tbody>${ordered.map((c) => `
         <tr><td><div class="check"><span class="status ${esc(c.status)}">${icon(statusIcon[c.status] || 'info')}<span class="sr">${esc(c.status)}</span></span>
           <span>${esc(c.name)}</span>
           <span>${/^[~/]|^[A-Za-z]:\\/.test(c.message) ? `<code>${esc(c.message)}</code>` : esc(c.message)}${c.status !== 'ok' && (c.fix || c.cmd) ? `<span class="hint">${esc(c.fix || '')}${c.cmd ? ` <code>${esc(c.cmd)}</code>` : ''}</span>` : ''}</span>
@@ -994,6 +996,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     if ((m = /^mcp-copy-(.+)$/.exec(op))) return `MCP copy from ${m[1]}`;
     if ((m = /^mcp-remove-(.+)$/.exec(op))) return `MCP remove ${m[1]}`;
     if (op === 'mcp-sync') return 'MCP sync with the pool';
+    if (op === 'autoupdate-off') return 'Turn off Claude\'s own updater';
     if (/^restore-/.test(op)) return 'Before a restore';
     return op;
   }

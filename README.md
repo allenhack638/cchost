@@ -115,7 +115,7 @@ In Doctor, every issue with an automatic fix has its own **Fix** button with a p
 | `cchost unlink <profile> [--projects\|--tools\|--config] [--dry-run]` | Break the link and make those resources private to the profile. Non-destructive. |
 | `cchost remove <profile> [--force] [--yes]` | Delete a profile. Requires typing the profile name, or `--yes` (required without a terminal). `--force` required when private resources exist. |
 | `cchost ui [--port=N] [--no-open] [--session=8h]` | Open the local web view: see every profile and change sharing, profiles and doctor fixes with a preview first. See [Web view](#web-view). |
-| `cchost doctor [--fix [--force]] [--dry-run] [--json]` | Diagnose environment, storage, MCP and platform issues. `--fix` applies safe auto-fixes; `--force` is required for destructive ones. |
+| `cchost doctor [--fix [--force]] [--dry-run] [--verbose] [--json]` | Diagnose environment, settings, accounts, storage, MCP and platform issues; prints only problems and a summary (`--verbose`: every check). `--fix` applies safe auto-fixes; `--force` is required for destructive ones. |
 | `cchost update claude [--dry-run]` | Update Claude Code once for every profile. See [Updating Claude Code](#updating-claude-code). |
 | `cchost help [command]` | Print usage. `cchost help sharing` is a task guide to linking, unlinking, and copying. |
 
