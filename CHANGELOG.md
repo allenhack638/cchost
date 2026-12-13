@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   always recognised as shared. File ids are compared as 64-bit values, so
   large NTFS ids no longer make a shared file look private, or two different
   files look the same.
+- Windows: a cchost change no longer fails when two cchost processes clean up
+  the same leftover lock file at once.
 
 ## [0.10.0] - 2026-12-14
 

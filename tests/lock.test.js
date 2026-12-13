@@ -160,6 +160,23 @@ describe('state lock', () => {
     expect(lock.withStateLock(() => 'ok', { wait: 50 })).toBe('ok');
   });
 
+  it('on Windows, a guard another process is deleting does not fail our cleanup', () => {
+    held('dead', 2 ** 22 + 7);
+    const real = Object.getOwnPropertyDescriptor(process, 'platform');
+    const rmSync = fs.rmSync;
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    fs.rmSync = (f, ...rest) => {
+      if (/\.guard-/.test(String(f))) throw Object.assign(new Error('EPERM'), { code: 'EPERM' });
+      return rmSync(f, ...rest);
+    };
+    try {
+      expect(lock.withStateLock(() => 'ok', { wait: 50 })).toBe('ok');
+    } finally {
+      fs.rmSync = rmSync;
+      Object.defineProperty(process, 'platform', real);
+    }
+  });
+
   it('waiting for the lock never blocks the event loop', async () => {
     held('other');
     let ticks = 0;
