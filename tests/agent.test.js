@@ -180,7 +180,7 @@ describe('agent guides and skills', () => {
       expect(r.out.length).toBeGreaterThan(200);
     }
     await expect(run('agent', '../etc/passwd')).rejects.toThrow(/Unknown topic/);
-    expect(agent.topics()).toEqual(['backups', 'doctor', 'find', 'mcp', 'overview', 'pins', 'profiles', 'setup', 'sharing']);
+    expect(agent.topics()).toEqual(['backups', 'doctor', 'find', 'mcp', 'overview', 'pins', 'profiles', 'repos', 'setup', 'sharing']);
   });
 
   it('help points agents at cchost agent', async () => {

@@ -75,7 +75,7 @@ cchost ui                   # see and change everything in your browser
 
 ## Web view
 
-`cchost ui` opens a local page that shows every profile, what each one shares with `~/.claude/`, its login and endpoint, and the doctor results. You can add and remove profiles, switch a group between shared and private, copy from `~/.claude/` and apply doctor fixes from the page. Every change shows a per-resource preview first (the same result as `--dry-run`) and, once applied, lists each step it took; the Activity view keeps the history for the session.
+`cchost ui` opens a local page that shows every profile, what each one shares with `~/.claude/`, its login and endpoint, and the doctor results. You can add and remove profiles, switch a group between shared and private, copy from `~/.claude/` and apply doctor fixes from the page. Every change shows a per-resource preview first (the same result as `--dry-run`) and, once applied, lists each step it took; the Activity view keeps the history for the session. The **Repos** page lists every folder Claude Code has run in and lets you turn each skill and plugin on or off for one folder; it writes only the folder's (or its main checkout's) `.claude/settings.local.json`, after a preview.
 
 Sign-in works like rclone's web GUI. `cchost ui` prints a username (`cchost`) and a random password that is new every run, then opens your browser with a one-time sign-in link (valid 2 minutes). The browser keeps an HttpOnly session cookie that lasts 8 hours (`--session=30m|8h|2d`) or until `cchost ui` stops; the sidebar's Sign out ends it early. Wrong passwords are rate-limited.
 
@@ -91,6 +91,15 @@ The page runs on `127.0.0.1` only. Endpoint tokens are never sent to the page an
 
 The **MCP servers** view shows every server against every profile (has it, from the pool, differs, missing), with Copy and Remove for each; project-only servers are listed below it. **Activity** also lists cchost's backups with a Restore button.
 
+### Per-repo skills and plugins
+
+The **Repos** page (and `cchost repos` / `cchost repo <path>`) lists every folder Claude Code has run in, by any profile, sorted by last use. Pick one to see each skill (keyed by its folder name) and plugin with its value in your user settings, the team's `.claude/settings.json`, the folder's local file, and the one Claude uses.
+
+- Set a skill to `on`, `name-only`, `user-invocable-only` or `off`, or a plugin on or off, for that folder only. Edits stay pending until you preview and apply them.
+- cchost writes only `skillOverrides` and `enabledPlugins` in the main checkout's `.claude/settings.local.json` (the git root's, for a subfolder), which every profile reads. In a worktree or subfolder that file wins over the folder's own.
+- Plugin skills follow their plugin's switch. Home and temp folders are read-only.
+- A file git tracks needs a confirmation; a new one can go into `.git/info/exclude`. Each apply makes one backup (`cchost restore <id>`) and takes effect in new Claude sessions.
+
 In Doctor, every issue with an automatic fix has its own **Fix** button with a preview; fixes the CLI only applies with `--fix --force` (such as resetting a corrupt `.claude.json`) are marked **Fix…** and ask you to confirm. Issues that need a manual step show the command with a copy button.
 
 ## Commands
@@ -103,6 +112,7 @@ In Doctor, every issue with an automatic fix has its own **Fix** button with a p
 | `cchost status [--json]` | Everything at a glance: versions, accounts, logins, MCP servers, issues, and suggested next steps. |
 | `cchost mcp list\|copy\|remove\|sync` | MCP servers across profiles. See [MCP servers](#mcp-servers). |
 | `cchost token <profile>` | Set a custom endpoint's token with hidden input (`--stdin` for scripts). |
+| `cchost repos` / `cchost repo <path> [--profile=<name>]` | Every folder Claude has used, and which skills and plugins load in each. See [Folders, skills and plugins](#folders-skills-and-plugins). |
 | `cchost backups` / `cchost restore <id> [--dry-run]` | List and undo cchost's changes to config files. |
 | `cchost agent [topic]` / `cchost skill install` | Guides and skills for AI agents. See [Set up with your AI agent](#set-up-with-your-ai-agent). |
 | `cchost use <profile> [...args]` | Launch Claude under that profile. Extra args are forwarded to `claude`. |
@@ -189,6 +199,16 @@ A server that already exists with the same config is skipped; a different server
 ### Backups
 
 Before cchost changes a JSON config file (`.claude.json`, `mcp.json`, …) it saves a copy to `~/.cchost-backups/<id>/` (the newest 30 are kept, readable by you only). `cchost backups` lists them and `cchost restore <id>` puts the files back; the files as they were just before are backed up too, so a restore can be undone.
+
+## Folders, skills and plugins
+
+```bash
+cchost repos                        # every folder Claude has used, by any profile
+cchost repo ~/code/api              # its skills and plugins, as the profile that used it last
+cchost repo . --profile=work --json
+```
+
+For each skill (keyed by folder name) and plugin, `cchost repo` shows the value in your user settings, the team's `.claude/settings.json` and the folder's `.claude/settings.local.json`, and the one Claude uses (local beats team beats user). Plugin skills follow their plugin's switch. In a worktree or a repo's subfolder, Claude also reads the main checkout's (or git root's) `.claude/settings.local.json`, which wins over the folder's own. Home is read-only, because its `.claude/settings.local.json` is your user settings. If a settings file has a value Claude rejects, Claude ignores the whole file, and `cchost repo` says so. To change them, use the web view's Repos page.
 
 ## Pinned folders
 

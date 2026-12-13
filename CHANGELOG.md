@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `cchost repos` lists every folder Claude Code has been used in, by any
+  profile: repo, worktree (under its main checkout), subfolder of a repo,
+  folder, temp, missing or home (read-only), which profiles used it and when,
+  and its local overrides. `cchost repo <path> [--profile=NAME]` shows each
+  skill and plugin there with its user, team and local value and the one
+  Claude uses, including a worktree's or subfolder's own local file, which the
+  main checkout's overrides. Read-only.
+- The web view's server can turn a folder's skills and plugins on or off
+  (`/api/repos`, `/api/repo`, action `repo-set`). It writes only
+  `skillOverrides` and `enabledPlugins` in the main checkout's
+  `.claude/settings.local.json` (the git root's for a subfolder), refuses home,
+  temp and linked folders, worktrees whose main checkout is home, and
+  files Claude already ignores, asks first when git tracks the file, can add a
+  new file to `.git/info/exclude`, and backs it up (`cchost restore <id>`).
+- A Repos page in the web view: search and filter folders (overrides, running
+  now, used by a profile, missing), then set each skill and plugin for the
+  folder next to the user and team values and the one Claude uses. Edits stay
+  pending until you preview and apply them; a bulk "set shown to off" helps.
+  Plugin skills sit under their plugin, locked. A committed
+  `settings.local.json` is marked and needs a confirmation.
 - `cchost doctor` warns when a settings file lets Claude update itself:
   sessions not started by cchost (cmux, plain claude, VS Code) run Claude's own
   updater against the same install. `cchost doctor --fix` (or Fix in the web

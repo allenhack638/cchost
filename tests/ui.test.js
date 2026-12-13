@@ -78,6 +78,14 @@ describe('cchost ui server', () => {
     method: 'POST', path: p, body, headers: { ...auth(), 'Content-Type': 'application/json', ...extra },
   });
 
+  it('has a Repos view that reads folders by id', async () => {
+    const page = (await request(port, { headers: { ...host(), Cookie: cookie } })).text;
+    expect(page).toContain('href="#repos"');
+    expect(page).toContain("api('/api/repos')");
+    expect(page).toContain('/api/repo?');
+    expect(page).toContain("action: 'repo-set'");
+  });
+
   it('issues an HttpOnly, SameSite=Strict session cookie on sign-in', async () => {
     expect(cookie).toMatch(/^cchost_session=[0-9a-f]{64}$/);
     const res = await request(port, {

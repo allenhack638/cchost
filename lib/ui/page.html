@@ -443,6 +443,71 @@ details.check-group[open]::details-content, details.entry[open]::details-content
 .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .toast a { color: inherit; font-weight: 600; }
 
+.repos { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.repo-side { position: sticky; top: 76px; display: grid; gap: 10px; max-height: calc(100vh - 92px); grid-template-rows: auto auto minmax(0, 1fr); }
+.repo-side .acct-chips { margin: 0; }
+.repo-items { list-style: none; margin: 0; padding: 4px; overflow-y: auto; display: grid; align-content: start; gap: 2px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.repo-item {
+  display: grid; gap: 4px; width: 100%; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent;
+  color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background 140ms;
+}
+.repo-item:hover { background: var(--surface-2); }
+.repo-item[aria-current="true"] { background: var(--shared-bg); }
+.repo-item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.repo-item .path { font-family: var(--mono); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.repo-item .when { font-size: 12px; color: var(--text-3); }
+.tags { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.tag { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); font-size: 11.5px; font-weight: 500; line-height: 18px; white-space: nowrap; }
+.tag.warn { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+.tag.err { background: var(--err-bg); color: var(--err-fg); border-color: transparent; }
+.tag.ok { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+.tag.prof { background: var(--shared-bg); color: var(--shared-fg); border-color: var(--shared-bd); }
+.tag .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.repo-pane { min-width: 0; display: grid; gap: 14px; }
+.repo-head { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.repo-head > div { flex: 1 1 260px; min-width: 0; }
+.repo-head h2 { font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
+.repo-head h2 code { font-size: 14px; }
+.repo-prof { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
+.notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.notes li { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--text-2); }
+.notes li .i { margin-top: 2px; color: var(--text-3); }
+.notes li.warn .i { color: var(--warn); }
+.notes li.err { color: var(--err-fg); }
+.notes li.err .i { color: var(--err); }
+.repo-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.repo-tools .input[type="search"] { flex: 1 1 200px; min-width: 0; }
+.seg button[aria-selected="true"] { background: var(--surface); color: var(--shared-fg); box-shadow: var(--shadow-sm); }
+.seg button .n { margin-left: 4px; color: var(--text-3); font-weight: 500; }
+.repo-table th, .repo-table td { vertical-align: middle; }
+.repo-table thead th { white-space: nowrap; }
+.repo-table tbody th { padding: 10px 16px; background: none; border-bottom: 1px solid var(--border); font-size: inherit; color: inherit; font-weight: inherit; text-align: left; }
+.repo-table tbody tr:last-child th { border-bottom: 0; }
+.repo-table td { padding: 10px 12px; }
+.repo-table .nm { min-width: 180px; max-width: 340px; }
+.repo-table .nm b { font-weight: 600; overflow-wrap: anywhere; }
+.repo-table .nm code { font-size: 11.5px; color: var(--text-3); }
+.repo-table .nm .tag { margin-left: 4px; }
+.repo-table .desc { display: block; margin-top: 2px; font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.repo-table .nested .nm { padding-left: 36px; }
+.repo-table .v { font-size: 12.5px; white-space: nowrap; }
+.repo-table tr.pending > * { background: color-mix(in srgb, var(--primary) 6%, transparent); }
+.repo-table tr.pending > :first-child { box-shadow: inset 3px 0 0 var(--primary); }
+.select select.input.sm { height: 30px; min-width: 0; font-size: 12.5px; }
+.eff { display: grid; gap: 2px; font-size: 12.5px; }
+.eff b { font-weight: 600; }
+.eff b.off { color: var(--text-3); }
+.eff .src { color: var(--text-3); font-size: 12px; }
+.eff .why { display: flex; gap: 4px; align-items: flex-start; color: var(--text-3); font-size: 12px; max-width: 30ch; white-space: normal; }
+.eff .why .i { width: 12px; height: 12px; margin-top: 2px; }
+.changes-bar {
+  position: sticky; bottom: 16px; z-index: 4; display: flex; align-items: center; gap: 8px;
+  padding: 10px 12px 10px 16px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow-toast);
+}
+.changes-bar > span { margin-right: auto; font-size: 13px; }
+@media (max-width: 1100px) {
+  .repo-table .desc { display: none; }
+}
 .banner { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 8px; background: var(--err-bg); color: var(--err-fg); margin-bottom: 16px; }
 
 @media (max-width: 860px) {
@@ -461,6 +526,9 @@ details.check-group[open]::details-content, details.entry[open]::details-content
   .side-foot .row.update-row { width: auto; min-height: 36px; padding: 0 9px; }
   .top, .content { padding-left: 16px; padding-right: 16px; }
   .cards { grid-template-columns: minmax(0, 1fr); }
+  .repos { grid-template-columns: minmax(0, 1fr); }
+  .repo-side { position: static; max-height: none; }
+  .repo-items { max-height: 320px; }
   .check { grid-template-columns: 20px minmax(0, 1fr); }
   .check > span:nth-child(3) { grid-column: 2; color: var(--text-2); }
   .check > .row-actions { grid-column: 2; justify-content: flex-start; }
@@ -492,7 +560,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
   .btn .spin { animation-duration: 2.4s; }
   .badge.changed { animation: none; outline: 2px solid var(--primary); outline-offset: 1px; }
   .check-group summary::before { transition: none; }
-  .app, .card, .fold, .seg button, .btn, .tip { transition: none; }
+  .app, .card, .fold, .seg button, .btn, .tip, .repo-item { transition: none; }
   .menu { animation: none; }
   .card:hover { transform: none; }
   .plan.appear, .panel.entering .panel-body > .section, #view.enter > *, #view.enter .card { animation: none; }
@@ -529,6 +597,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
   <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
   <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
   <symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 24 24"><path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 3h6l-1 7 3 3H7l3-3Z"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></symbol>
@@ -545,6 +614,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
       <a class="row" href="#profiles" data-view="profiles" data-tip="Profiles"><svg class="i"><use href="#i-users"/></svg><span class="fold">Profiles</span><span class="count fold" id="count-profiles"></span></a>
       <a class="row" href="#pool" data-view="pool" data-tip="Shared pool"><svg class="i"><use href="#i-folder"/></svg><span class="fold">Shared pool</span></a>
       <a class="row" href="#mcp" data-view="mcp" data-tip="MCP servers"><svg class="i"><use href="#i-plug"/></svg><span class="fold">MCP servers</span><span class="count fold" id="count-mcp"></span></a>
+      <a class="row" href="#repos" data-view="repos" data-tip="Repos"><svg class="i"><use href="#i-branch"/></svg><span class="fold">Repos</span><span class="count fold" id="count-repos"></span></a>
       <a class="row" href="#find" data-view="find" data-tip="Find"><svg class="i"><use href="#i-search"/></svg><span class="fold">Find</span></a>
       <a class="row" href="#doctor" data-view="doctor" data-tip="Doctor"><svg class="i"><use href="#i-shield"/></svg><span class="fold">Doctor</span><span class="count fold" id="count-doctor"></span></a>
       <a class="row" href="#activity" data-view="activity" data-tip="Activity"><svg class="i"><use href="#i-history"/></svg><span class="fold">Activity</span><span class="count fold" id="count-activity"></span></a>
@@ -766,7 +836,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
       render.t = setTimeout(() => el.classList.remove('enter'), 700);
       renderedView = view;
     }
-    const titles = { profiles: 'Profiles', pool: 'Shared pool', mcp: 'MCP servers', find: 'Find', doctor: 'Doctor', activity: 'Activity' };
+    const titles = { profiles: 'Profiles', pool: 'Shared pool', mcp: 'MCP servers', repos: 'Repos', find: 'Find', doctor: 'Doctor', activity: 'Activity' };
     $('#title').textContent = titles[view];
     $('#top-add').hidden = view !== 'profiles';
     document.title = `${titles[view]} · cchost`;
@@ -776,6 +846,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     if (view === 'profiles') el.innerHTML = viewProfiles();
     if (view === 'pool') el.innerHTML = viewPool();
     if (view === 'mcp') el.innerHTML = viewMcp();
+    if (view === 'repos') el.innerHTML = viewRepos();
     if (view === 'find') el.innerHTML = viewFind();
     if (view === 'doctor') el.innerHTML = viewDoctor();
     if (view === 'activity') el.innerHTML = viewActivity();
@@ -892,6 +963,259 @@ details.check-group[open]::details-content, details.entry[open]::details-content
       ${h.title && !h.snippet.startsWith(h.title.replace(/…$/, '')) ? `<div class="hit-title">${esc(h.title)}</div>` : ''}
       <div class="hit-snip"><b>${h.where === 'prompt' ? 'you' : 'claude'}:</b> ${marked(h.snippet, r.query)}</div>
       <div class="hit-cmd"><code>cchost open ${esc(h.id.slice(0, 8))}</code> <button class="btn quiet" type="button" data-act="copy-text" data-text="cchost open ${esc(h.id.slice(0, 8))}">${icon('copy')}Copy</button></div></li>`).join('')}</ol>`;
+  }
+
+  // Repos: folders Claude has run in, and per folder which skills and plugins load.
+  let repos = null;
+  const repoUi = { q: '', only: new Set(), id: null, profile: null, tab: 'skills', filter: '', detail: null, loading: false, error: null, tracked: {} };
+  const pendingBy = new Map(); // repo id -> Map(kind + key -> { kind, key, value })
+  const SKILL_VALUES = ['on', 'name-only', 'user-invocable-only', 'off'];
+  const SOURCE_TEXT = { user: 'you', project: 'team', own: 'this folder\'s own file', local: 'this folder', default: 'default' };
+  const SCOPE_TEXT = { user: 'yours', project: 'team', other: 'not on disk', plugin: 'plugin' };
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const showVal = (v) => (v === undefined ? '—' : v === true ? 'on' : v === false ? 'off' : Array.isArray(v) ? `list: ${v.join(',')}` : String(v));
+
+  async function loadRepos() {
+    try {
+      repos = { list: (await api('/api/repos')).repos };
+    } catch (err) {
+      repos = { list: [], error: err.message };
+    }
+    $('#count-repos').textContent = repos.list.length || '';
+    if (repoUi.id && !repos.list.some((r) => r.id === repoUi.id)) { repoUi.id = null; repoUi.detail = null; }
+    if (!repoUi.id && repos.list.length) loadRepo(repos.list[0].id);
+    if (view === 'repos') renderKeep();
+  }
+  let repoSeq = 0;
+  async function loadRepo(id, profile) {
+    const seq = ++repoSeq;
+    if (id !== repoUi.id) { repoUi.detail = null; repoUi.profile = null; repoUi.filter = ''; }
+    repoUi.id = id;
+    if (profile) repoUi.profile = profile;
+    repoUi.loading = true;
+    repoUi.error = null;
+    if (view === 'repos') renderKeep();
+    const q = new URLSearchParams({ id });
+    if (repoUi.profile) q.set('profile', repoUi.profile);
+    try {
+      const d = await api(`/api/repo?${q}`);
+      if (seq !== repoSeq) return;
+      repoUi.detail = d;
+      repoUi.profile = d.profile;
+      repoUi.tracked[d.repo.mainId] = Boolean(d.git && d.git.tracked);
+      const pend = pendingBy.get(id);
+      if (pend) {
+        for (const [k, c] of pend) {
+          const row = c.kind === 'skill' ? d.skills.find((s) => s.key === c.key && s.scope !== 'plugin') : d.plugins.find((p) => p.id === c.key);
+          if (!row || row.locked) pend.delete(k);
+        }
+      }
+    } catch (err) {
+      if (seq !== repoSeq) return;
+      repoUi.error = err.message;
+    }
+    repoUi.loading = false;
+    if (view === 'repos') renderKeep();
+  }
+  const pending = () => {
+    if (!pendingBy.has(repoUi.id)) pendingBy.set(repoUi.id, new Map());
+    return pendingBy.get(repoUi.id);
+  };
+  const pkey = (kind, key) => `${kind}\u0000${key}`;
+  function localOf(kind, row) {
+    const p = pending().get(pkey(kind, kind === 'skill' ? row.key : row.id));
+    if (p) return p.value;
+    return row.values.local === undefined ? 'inherit' : row.values.local;
+  }
+  const pluginOf = (s) => repoUi.detail.plugins.find((p) => p.id === s.plugin);
+  // The effective value once pending edits apply: local beats team beats you.
+  // A plugin skill follows its plugin, pending change included. A plugin's
+  // list value (enabledPlugins also takes one) counts as on.
+  function after(kind, row) {
+    if (kind === 'skill' && row.scope === 'plugin') {
+      const p = pluginOf(row);
+      if (!p) return { v: row.effective, src: row.source };
+      const e = after('plugin', p);
+      return { v: e.v ? 'on' : 'off', src: e.src };
+    }
+    if (row.locked) return { v: row.effective, src: row.source };
+    const val = (v) => (kind !== 'plugin' ? v : !row.installed ? null : Array.isArray(v) || v);
+    const local = localOf(kind, row);
+    if (local !== 'inherit') return { v: val(local), src: 'local' };
+    for (const lv of ['own', 'project', 'user']) if (row.values[lv] !== undefined) return { v: val(row.values[lv]), src: lv };
+    return { v: kind === 'plugin' ? (row.installed ? false : null) : 'on', src: 'default' };
+  }
+  // A skill row shows "after apply" when it or (for a plugin skill) its plugin has a pending change.
+  function rowPending(kind, row) {
+    if (kind === 'skill' && row.scope === 'plugin') { const p = pluginOf(row); return Boolean(p && !p.locked && pending().has(pkey('plugin', p.id))); }
+    return !row.locked && pending().has(pkey(kind, kind === 'skill' ? row.key : row.id));
+  }
+  function setPending(kind, key, value, row) {
+    const orig = row.values.local === undefined ? 'inherit' : row.values.local;
+    if (value === orig) pending().delete(pkey(kind, key));
+    else pending().set(pkey(kind, key), { kind, key, value });
+  }
+
+  function shownRepos() {
+    const q = repoUi.q.trim().toLowerCase();
+    return repos.list.filter((r) => (!q || r.display.toLowerCase().includes(q) || r.path.toLowerCase().includes(q))
+      && [...repoUi.only].every((f) => (f === 'overrides' ? r.overrides > 0
+        : f === 'running' ? r.sessions.length > 0
+          : f === 'missing' ? r.kind === 'missing'
+            : r.profiles.includes(f.slice(5)))));
+  }
+  function repoItem(r) {
+    const tracked = repoUi.tracked[r.mainId];
+    const last = r.lastUsed ? `${relTime(r.lastUsed.at)}${r.lastUsed.profile ? ` · ${r.lastUsed.profile}` : ''}` : 'never opened';
+    return `<li><button class="repo-item" type="button" data-act="repo-pick" data-id="${esc(r.id)}"${r.id === repoUi.id ? ' aria-current="true"' : ''} title="${esc(r.path)}">
+      <span class="path">${esc(r.display)}</span>
+      <span class="tags"><span class="tag">${esc(r.kind)}</span>${r.readOnly && r.kind !== 'missing' ? '<span class="tag warn">read-only</span>' : ''}${tracked ? '<span class="tag warn">committed</span>' : ''}${r.invalidLocal ? '<span class="tag err">ignored by Claude</span>' : ''}${r.overrides ? `<span class="tag">${plural(r.overrides, 'override')}</span>` : ''}${r.profiles.map((p) => `<span class="tag prof">${esc(p)}</span>`).join('')}${r.sessions.length ? `<span class="tag ok" title="${esc(plural(r.sessions.length, 'Claude session'))} running"><span class="dot"></span>${r.sessions.length} running</span>` : ''}</span>
+      <span class="when">${esc(last)}</span></button></li>`;
+  }
+  function viewRepos() {
+    if (!repos) return '<p class="muted">Reading folders…</p>';
+    if (repos.error) return `<div class="banner">${icon('xcircle')}${esc(repos.error)}</div>`;
+    if (!repos.list.length) {
+      return `<div class="empty"><h2>No folders yet</h2><p>Folders show up here once Claude Code has run in them under any profile. Then you can choose which skills and plugins load in each one.</p></div>`;
+    }
+    const names = [...new Set(repos.list.flatMap((r) => r.profiles))].sort();
+    const chip = (f, label) => `<button class="acct" type="button" data-act="repo-only" data-only="${esc(f)}" aria-pressed="${repoUi.only.has(f)}">${repoUi.only.has(f) ? icon('check') : ''}${esc(label)}</button>`;
+    const list = shownRepos();
+    return `<div class="repos"><div class="repo-side">
+      <input class="input" id="repo-q" type="search" value="${esc(repoUi.q)}" placeholder="Search folders" aria-label="Search folders" autocomplete="off" spellcheck="false">
+      <div class="acct-chips" role="group" aria-label="Show only">${chip('overrides', 'Has overrides')}${chip('running', 'Running now')}${names.map((n) => chip(`used:${n}`, `Used by ${n}`)).join('')}${chip('missing', 'Missing')}</div>
+      ${list.length ? `<ul class="repo-items" aria-label="Folders, most recently used first">${list.map(repoItem).join('')}</ul>` : '<p class="muted">No folder matches.</p>'}
+    </div>${repoPane()}</div>`;
+  }
+
+  function repoNotes(d) {
+    const r = d.repo;
+    const main = repos.list.find((x) => x.id === r.mainId) || r;
+    const out = [];
+    const note = (cls, ic, html) => out.push(`<li class="${cls}">${icon(ic)}<span>${html}</span></li>`);
+    if (r.readOnly) note('warn', 'lock', `Read-only. ${esc(r.readOnly)}`);
+    if (r.invalidLocal) note('err', 'xcircle', `${esc(r.invalidLocal)} (<code>${esc(d.files.local.path)}</code>). Fix it before changing anything here.`);
+    if (d.files.own.error) note('warn', 'alert', `Claude ignores this folder's own <code>${esc(d.files.own.path)}</code>: ${esc(d.files.own.error)}.`);
+    if (r.readOnly || r.invalidLocal) return out.join('');
+    note('', 'users', `Applies to every account in this folder: changes go to <code>${esc(main.display)}/.claude/settings.local.json</code>, which every profile reads.`);
+    if (r.main !== r.path) note('', 'branch', `${r.kind === 'worktree' ? 'This is a worktree of' : 'This folder is inside'} <code>${esc(main.display)}</code>; Claude reads that checkout's settings.local.json here too, and it wins over this folder's own.`);
+    if (main.worktrees.length) note('', 'branch', `Applies to ${plural(main.worktrees.length, 'worktree')}.`);
+    if (d.sessions.length) note('warn', 'alert', `${plural(d.sessions.length, 'session')} running here; restart them to pick up changes.`);
+    if (d.git && d.git.tracked) note('warn', 'alert', 'Committed: git tracks this settings.local.json, so changes show up in git diff.');
+    return out.join('');
+  }
+  const ownCell = (row) => (repoUi.detail.files.own.exists ? valCell(row.values.own) : '');
+  function valCell(v) { return `<td class="v">${v === undefined ? '<span class="muted">—</span>' : esc(showVal(v))}</td>`; }
+  function folderCell(kind, row, label) {
+    if (row.locked) return valCell(row.values.local);
+    const cur = localOf(kind, row);
+    const val = kind === 'plugin' && cur !== 'inherit' ? (Array.isArray(cur) ? 'list' : cur ? 'on' : 'off') : cur;
+    const opts = kind === 'skill' ? ['inherit', ...SKILL_VALUES] : ['inherit', 'on', 'off'];
+    // A list set in this file is kept as is; it can only be replaced or removed.
+    const list = kind === 'plugin' && Array.isArray(row.values.local) ? `<option value="list"${val === 'list' ? ' selected' : ''}>${esc(showVal(row.values.local))}</option>` : '';
+    return `<td><span class="select"><select class="input sm" data-pending="${kind}" data-key="${esc(kind === 'skill' ? row.key : row.id)}" aria-label="This folder: ${esc(label)}">${opts.map((o) => `<option value="${o}"${o === val ? ' selected' : ''}>${o}</option>`).join('')}${list}</select>${icon('updown')}</span></td>`;
+  }
+  function effCell(kind, row) {
+    const e = after(kind, row);
+    const isPending = rowPending(kind, row);
+    const text = e.v === null ? 'not installed' : showVal(e.v);
+    return `<td><span class="eff"><b class="${text === 'off' || e.v === null ? 'off' : ''}">${esc(text)}</b><span class="src">${isPending ? 'after apply · ' : ''}from ${esc(SOURCE_TEXT[e.src] || e.src)}</span>${row.locked ? `<span class="why">${icon('lock')}${esc(row.reason)}</span>` : ''}</span></td>`;
+  }
+  function skillRow(s, nested) {
+    const isPending = rowPending('skill', s);
+    return `<tr class="${nested ? 'nested' : ''}${isPending ? ' pending' : ''}"><th scope="row" class="nm"><b>${esc(s.label)}</b>${s.label !== s.key ? ` <code>${esc(s.key)}</code>` : ''}<span class="tag">${esc(SCOPE_TEXT[s.scope] || s.scope)}</span>${s.broken ? '<span class="tag warn">broken link</span>' : ''}${s.description ? `<span class="desc" title="${esc(s.description)}">${esc(s.description)}</span>` : ''}</th>
+      ${valCell(s.values.user)}${valCell(s.values.project)}${ownCell(s)}${folderCell('skill', s, s.label)}${effCell('skill', s)}</tr>`;
+  }
+  function pluginRow(p) {
+    const isPending = !p.locked && pending().has(pkey('plugin', p.id));
+    return `<tr class="${isPending ? 'pending' : ''}"><th scope="row" class="nm"><b>${esc(p.name)}</b> <code>@${esc(p.marketplace)}</code>${p.version ? `<span class="tag">${esc(p.version)}</span>` : ''}<span class="desc" title="${esc(p.installedIn.join(', '))}">installed for ${esc(p.installedIn.join(', ') || 'nobody')}${p.installed ? '' : ` · not for ${esc(repoUi.profile)}`}</span></th>
+      ${valCell(p.values.user)}${valCell(p.values.project)}${ownCell(p)}${folderCell('plugin', p, p.id)}${effCell('plugin', p)}</tr>`;
+  }
+  function matches(text) { const f = repoUi.filter.trim().toLowerCase(); return !f || text.toLowerCase().includes(f); }
+  function visibleRows(d) {
+    if (repoUi.tab === 'skills') return { skills: d.skills.filter((s) => s.scope !== 'plugin' && matches(`${s.key} ${s.label} ${s.description}`)), plugins: [] };
+    const plugins = d.plugins.filter((p) => matches(p.id) || d.skills.some((s) => s.plugin === p.id && matches(`${s.key} ${s.label} ${s.description}`)));
+    return { skills: [], plugins };
+  }
+  function bulkTargets(d) {
+    const v = visibleRows(d);
+    return [...v.skills.filter((s) => !s.locked && localOf('skill', s) !== 'off').map((s) => ['skill', s.key, 'off', s]),
+      ...v.plugins.filter((p) => !p.locked && localOf('plugin', p) !== false).map((p) => ['plugin', p.id, false, p])];
+  }
+  function repoPane() {
+    const d = repoUi.detail;
+    if (repoUi.error) return `<section class="repo-pane"><div class="banner">${icon('xcircle')}${esc(repoUi.error)}</div></section>`;
+    if (!d) return `<section class="repo-pane"><p class="muted">${repoUi.loading ? 'Reading this folder…' : 'Pick a folder to see its skills and plugins.'}</p></section>`;
+    const r = d.repo;
+    const tab = (id, label, n) => `<button type="button" role="tab" id="tab-${id}" aria-controls="repo-panel" aria-selected="${repoUi.tab === id}" tabindex="${repoUi.tab === id ? 0 : -1}" data-act="repo-tab" data-tab="${id}">${label}<span class="n">${n}</span></button>`;
+    const own = d.skills.filter((s) => s.scope !== 'plugin');
+    const v = visibleRows(d);
+    const head = `<tr><th scope="col">Name</th><th scope="col">You</th><th scope="col">Team</th>${d.files.own.exists ? '<th scope="col">Own file</th>' : ''}<th scope="col">This folder</th><th scope="col">Effective</th></tr>`;
+    const body = repoUi.tab === 'skills'
+      ? v.skills.map((s) => skillRow(s)).join('')
+      : v.plugins.map((p) => pluginRow(p) + d.skills.filter((s) => s.plugin === p.id).map((s) => skillRow(s, true)).join('')).join('');
+    const empty = repoUi.tab === 'skills' ? (own.length ? 'No skill matches.' : 'No skills here.') : (d.plugins.length ? 'No plugin matches.' : 'No plugins installed for this folder.');
+    const bulk = bulkTargets(d).length;
+    const n = pending().size;
+    const writable = !r.readOnly && !r.invalidLocal;
+    return `<section class="repo-pane" aria-labelledby="repo-title">
+      <div class="repo-head"><div><h2 id="repo-title"><code>${esc(r.display)}</code></h2><p class="meta">${esc(r.kind)}${d.files.local.exists ? ' · has local settings' : ''}</p></div>
+        <label class="repo-prof">Profile <span class="select"><select class="input" id="repo-profile">${d.accounts.map((a) => `<option value="${esc(a)}"${a === d.profile ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select>${icon('updown')}</span></label></div>
+      <ul class="notes">${repoNotes(d)}</ul>
+      <div class="repo-tools"><div class="seg" role="tablist" aria-label="Show">${tab('skills', 'Skills', own.length)}${tab('plugins', 'Plugins', d.plugins.length)}</div>
+        <input class="input" id="repo-filter" type="search" value="${esc(repoUi.filter)}" placeholder="Filter ${repoUi.tab}" aria-label="Filter ${repoUi.tab}" autocomplete="off" spellcheck="false">
+        ${writable ? `<button class="btn" type="button" data-act="repo-bulk-off"${bulk ? '' : ' disabled'}>Set ${bulk} shown to off</button>` : ''}</div>
+      <div class="table-wrap" id="repo-panel" role="tabpanel" aria-labelledby="tab-${repoUi.tab}">${body ? `<table class="table repo-table"><thead>${head}</thead><tbody>${body}</tbody></table>` : `<p class="muted">${empty}</p>`}</div>
+      ${repoUi.tab === 'skills' && d.skills.some((s) => s.scope === 'plugin') ? '<p class="muted">Plugin skills are listed under their plugin in Plugins; turn the plugin on or off to change them.</p>' : ''}
+      ${n ? `<div class="changes-bar" role="region" aria-label="Unsaved changes"><span><b>${plural(n, 'change')}</b> to this folder, not applied yet</span>
+        <button class="btn ghost" type="button" data-act="repo-discard">Discard</button><button class="btn primary" type="button" data-act="repo-preview">Preview…</button></div>` : ''}
+    </section>`;
+  }
+  function repoSetBody() {
+    return { action: 'repo-set', repoId: repoUi.id, profile: repoUi.profile, changes: [...pending().values()].map(({ kind, key, value }) => ({ kind, key, value })), excludeLocal: panelState.excludeLocal, allowTracked: panelState.allowTracked };
+  }
+  function previewRepoSet() {
+    const body = repoSetBody();
+    preview(body, `Change ${repoUi.detail.repo.display} · ${plural(body.changes.length, 'change')}`);
+  }
+  function panelRepoSet() {
+    const d = repoUi.detail;
+    const g = d && d.git;
+    const askExclude = g && g.canExclude && !d.files.local.exists && g.ignored !== true;
+    const askTracked = g && g.tracked !== false;
+    const busy = Boolean(panelState.plan && panelState.plan.applying);
+    const checks = [
+      askExclude ? `<label><input type="checkbox" id="rs-exclude" ${panelState.excludeLocal ? 'checked' : ''}${busy ? ' disabled' : ''}><span><b>Keep it out of git</b><span>Adds the file to <code>.git/info/exclude</code>, which is never committed. <code>.gitignore</code> is not touched.</span></span></label>` : '',
+      askTracked ? `<label><input type="checkbox" id="rs-tracked" ${panelState.allowTracked ? 'checked' : ''}${busy ? ' disabled' : ''}><span><b>Change the committed file anyway</b><span>git tracks it, so the change shows up in git diff for everyone on this repo.</span></span></label>` : '',
+    ].join('');
+    return head('Change folder skills and plugins', d ? `<code>${esc(d.repo.display)}</code>` : '') + `<div class="panel-body"><div class="section">
+      <p>Every account that opens this folder gets these settings, in new Claude sessions.</p>
+      ${checks ? `<div class="checks">${checks}</div>` : ''}
+      ${planBox()}</div></div>`;
+  }
+  // Re-render the view and put focus, caret and list scroll back where they were.
+  function renderKeep() {
+    const a = document.activeElement;
+    const box = $('#view');
+    let key = null;
+    if (a && box.contains(a)) {
+      if (a.id) key = `#${CSS.escape(a.id)}`;
+      else {
+        const ks = ['act', 'id', 'tab', 'only', 'pending', 'key'].filter((k) => a.dataset[k] !== undefined);
+        if (ks.length) key = ks.map((k) => `[data-${k}="${CSS.escape(a.dataset[k])}"]`).join('');
+      }
+    }
+    const caret = a && typeof a.selectionStart === 'number' ? a.selectionStart : null;
+    const list = $('.repo-items');
+    const top = list ? list.scrollTop : 0;
+    render();
+    const list2 = $('.repo-items');
+    if (list2) list2.scrollTop = top;
+    const t = key && box.querySelector(key);
+    if (t && !t.disabled) {
+      t.focus({ preventScroll: true });
+      if (caret !== null) { try { t.setSelectionRange(caret, caret); } catch { /* not text */ } }
+    }
   }
 
   function viewPool() {
@@ -1044,7 +1368,8 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     panel.classList.remove('open');
     scrim.classList.remove('open');
     panelState = null;
-    if (lastFocus && lastFocus.focus) lastFocus.focus();
+    const back = lastFocus && lastFocus.isConnected ? lastFocus : $('#repo-filter');
+    if (back && back.focus) back.focus();
   }
   function refreshOpenPanel() {
     if (!panelState || panelState.busy) return;
@@ -1076,7 +1401,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
         <div class="plan-foot"><span class="note">Also listed in Activity.</span><button class="btn" type="button" data-act="plan-cancel">Close</button></div></div>`;
     }
     const changes = plan.lines.filter((l) => l.kind === 'change').length;
-    const blocked = plan.lines.some((l) => l.kind === 'error');
+    const blocked = plan.lines.some((l) => l.kind === 'error' || l.code === 'tracked');
     const confirmName = plan.body.action === 'remove';
     const forget = confirmName && profileByName(plan.body.profile) && profileByName(plan.body.profile).alias;
     const held = plan.body.action === 'link' && !plan.body.backup
@@ -1084,6 +1409,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     const warns = plan.lines.filter((l) => l.kind === 'warn').length;
     const note = forget ? 'Only the name is removed' : confirmName ? 'This cannot be undone'
       : held ? `${held === 1 ? '1 resource has its' : `${held} resources have their`} own content${changes ? `; ${changes} other change${changes === 1 ? '' : 's'} ready` : ''}`
+      : plan.lines.some((l) => l.code === 'tracked') ? 'Confirm the committed file above first'
       : changes ? `${changes} change${changes === 1 ? '' : 's'}`
       : warns ? 'Nothing can change — see the warnings above'
       : 'Already this way — nothing to change';
@@ -1164,6 +1490,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
       $('#count-activity').textContent = activity.length;
       $('#count-profiles').textContent = data.profiles.length || '';
       toast(res.entry.ok ? `${res.entry.title} — done` : `${res.entry.title} — finished with errors`);
+      if (body.action === 'repo-set') { pendingBy.delete(body.repoId); loadRepos(); loadRepo(body.repoId); }
       render();
       loadDoctor();
       loadMcp();
@@ -1173,6 +1500,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
       panelState.plan = err.stale ? { ...plan, applying: false, conflict: true } : { error: err.message };
       announce(err.stale ? 'Changed on disk since the preview. Preview again.' : err.message);
       if (err.status) { loadActivity(); loadState(); loadBackups(); }
+      if (body.action === 'repo-set' && err.stale) loadRepo(body.repoId);
     }
     panelState.busy = false;
     renderPanel();
@@ -1230,6 +1558,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     if (t === 'fix') panel.innerHTML = panelFix();
     if (t === 'mcp-copy') panel.innerHTML = panelMcpCopy();
     if (t === 'mcp-remove') panel.innerHTML = panelMcpRemove();
+    if (t === 'repo-set') panel.innerHTML = panelRepoSet();
     if (t === 'simple') panel.innerHTML = head(esc(panelState.title), panelState.sub || '') + `<div class="panel-body"><div class="section">${panelState.note ? `<p>${esc(panelState.note)}</p>` : ''}${planBox()}</div></div>`;
   }
 
@@ -1467,6 +1796,30 @@ details.check-group[open]::details-content, details.entry[open]::details-content
       findState.focusAcct = name;
       if (findState.q.trim()) loadFind(); else { render(); refocusAcct(); }
     }
+    if (act === 'repo-pick') loadRepo(t.dataset.id);
+    if (act === 'repo-only') {
+      const f = t.dataset.only;
+      if (repoUi.only.has(f)) repoUi.only.delete(f); else repoUi.only.add(f);
+      renderKeep();
+    }
+    if (act === 'repo-tab') { repoUi.tab = t.dataset.tab; repoUi.filter = ''; renderKeep(); }
+    if (act === 'repo-bulk-off') {
+      const list = bulkTargets(repoUi.detail);
+      for (const [kind, key, value, row] of list) setPending(kind, key, value, row);
+      renderKeep();
+      announce(`${plural(list.length, repoUi.tab === 'skills' ? 'skill' : 'plugin')} set to off. Not applied yet.`);
+    }
+    if (act === 'repo-discard') {
+      pending().clear();
+      render();
+      const f = $('#repo-filter');
+      if (f) f.focus();
+      announce('Changes discarded. Nothing was changed.');
+    }
+    if (act === 'repo-preview') {
+      openPanel({ type: 'repo-set', excludeLocal: true, allowTracked: false });
+      previewRepoSet();
+    }
     if (act === 'copy-text') {
       navigator.clipboard.writeText(t.dataset.text).then(() => announce('Copied'), () => announce('Could not copy'));
     }
@@ -1504,7 +1857,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
       previewSeq++;
       const wasRemoveDone = panelState.type === 'remove' && panelState.plan && panelState.plan.done;
       panelState.plan = null;
-      if (['remove', 'fix', 'simple', 'mcp-remove'].includes(panelState.type)) { closePanel(); return; }
+      if (['remove', 'fix', 'simple', 'mcp-remove', 'repo-set'].includes(panelState.type)) { closePanel(); return; }
       if (wasRemoveDone) { closePanel(); return; }
       const back = panelState.returnFocus;
       renderPanel();
@@ -1554,6 +1907,11 @@ details.check-group[open]::details-content, details.entry[open]::details-content
       return;
     }
     if (panelState.type === 'mcp-copy') { mcpCopyInput(el); return; }
+    if (panelState.type === 'repo-set' && (el.id === 'rs-exclude' || el.id === 'rs-tracked')) {
+      panelState[el.id === 'rs-exclude' ? 'excludeLocal' : 'allowTracked'] = el.checked;
+      previewRepoSet();
+      return;
+    }
     if (panelState.type === 'mcp-remove' && el.name === 'rm-target') { panelState.target = el.value; previewMcpRemove(); return; }
     if (panelState.type !== 'add') return;
     const f = panelState.form;
@@ -1566,6 +1924,38 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     schedulePreviewAdd();
   });
 
+  document.addEventListener('input', (ev) => {
+    if (view !== 'repos' || panelState) return;
+    const el = ev.target;
+    if (el.id === 'repo-q') { repoUi.q = el.value; renderKeep(); }
+    if (el.id === 'repo-filter') { repoUi.filter = el.value; renderKeep(); }
+  });
+  document.addEventListener('change', (ev) => {
+    if (view !== 'repos' || panelState) return;
+    const el = ev.target;
+    if (el.id === 'repo-profile') { loadRepo(repoUi.id, el.value); return; }
+    if (!el.dataset.pending || !repoUi.detail) return;
+    const kind = el.dataset.pending;
+    const key = el.dataset.key;
+    const row = kind === 'skill' ? repoUi.detail.skills.find((s) => s.key === key && s.scope !== 'plugin') : repoUi.detail.plugins.find((p) => p.id === key);
+    if (!row || row.locked) return;
+    const value = kind !== 'plugin' || el.value === 'inherit' ? el.value : el.value === 'list' ? row.values.local : el.value === 'on';
+    setPending(kind, key, value, row);
+    renderKeep();
+  });
+  document.addEventListener('keydown', (ev) => {
+    const t = ev.target;
+    if (!(t instanceof Element) || t.getAttribute('role') !== 'tab' || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ev.key)) return;
+    ev.preventDefault();
+    const tabs = [...t.parentElement.querySelectorAll('[role="tab"]')];
+    const i = tabs.indexOf(t);
+    const next = ev.key === 'Home' ? 0 : ev.key === 'End' ? tabs.length - 1 : (i + (ev.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+    repoUi.tab = tabs[next].dataset.tab;
+    repoUi.filter = '';
+    render();
+    const f = document.getElementById(`tab-${repoUi.tab}`);
+    if (f) f.focus();
+  });
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && panelState && !panelState.busy) closePanel();
     if (ev.key === 'Tab' && panelState) {
@@ -1602,7 +1992,11 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     }
   });
   scrim.addEventListener('click', () => { if (panelState && !panelState.busy) closePanel(); });
-  $('#refresh').addEventListener('click', () => { loadState(); if (view === 'doctor') loadDoctor(); });
+  $('#refresh').addEventListener('click', () => {
+    loadState();
+    if (view === 'doctor') loadDoctor();
+    if (view === 'repos') { loadRepos(); if (repoUi.id) loadRepo(repoUi.id); }
+  });
 
   const desktop = matchMedia('(min-width: 861px)');
   function setCollapsed(on, save = true) {
@@ -1729,8 +2123,9 @@ details.check-group[open]::details-content, details.entry[open]::details-content
 
   function route() {
     const v = (location.hash || '#profiles').slice(1);
-    view = ['profiles', 'pool', 'mcp', 'find', 'doctor', 'activity'].includes(v) ? v : 'profiles';
+    view = ['profiles', 'pool', 'mcp', 'repos', 'find', 'doctor', 'activity'].includes(v) ? v : 'profiles';
     render();
+    if (view === 'repos') loadRepos();
     if (view === 'mcp') loadMcp();
     if (view === 'activity') loadBackups();
     if (view === 'doctor' && !Array.isArray(doctor)) loadDoctor();
