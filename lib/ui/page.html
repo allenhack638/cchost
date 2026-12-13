@@ -280,6 +280,7 @@ a.btn { text-decoration: none; }
 .status.ok { color: var(--ok); }
 .status.warn { color: var(--warn); }
 .status.error { color: var(--err); }
+.status.info { color: var(--primary); }
 .check-group { margin-bottom: 4px; }
 .check-group[open] { margin-bottom: 16px; }
 .check-group summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 6px 0; margin-bottom: 6px; cursor: pointer; font-size: 13px; }
@@ -385,6 +386,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
 .plan.failed .plan-head { color: var(--err); }
 .plan .lines { padding: 8px 12px; }
 .plan-why { margin: 0; padding: 0 12px 10px; font-size: 12.5px; color: var(--text-2); }
+.plan-why.conflict { color: var(--warn); }
 .plan-foot {
   position: sticky; bottom: -24px; display: flex; gap: 8px; align-items: center;
   padding: 10px 12px; border-top: 1px solid var(--border); border-radius: 0 0 8px 8px; background: var(--surface);
@@ -631,7 +633,9 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     if (res.status === 401) { location.replace('/'); throw new Error('Signed out'); }
     let json = null;
     try { json = await res.json(); } catch { /* non-JSON error */ }
-    if (!res.ok) throw new Error((json && json.error) || `Request failed (${res.status})`);
+    if (!res.ok) {
+      throw Object.assign(new Error((json && json.error) || `Request failed (${res.status})`), { status: res.status, stale: Boolean(json && json.stale) });
+    }
     return json;
   }
 
@@ -965,7 +969,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     const groups = [...new Set(doctor.map((c) => c.group))];
     const summary = errs || warns
       ? `<span class="status ${errs ? 'error' : 'warn'}">${icon(errs ? 'xcircle' : 'alert')}${errs} error${errs === 1 ? '' : 's'}, ${warns} warning${warns === 1 ? '' : 's'}</span>`
-      : `<span class="status ok">${icon('check')}All ${doctor.length} checks passed</span>`;
+      : `<span class="status ok">${icon('check')}No problems in ${doctor.length} checks</span>`;
     return `<div class="summary">${summary}
         <span class="spacer"></span>
         <button class="btn" type="button" data-act="rerun">${icon('refresh')}Run again</button>
@@ -973,10 +977,11 @@ details.check-group[open]::details-content, details.entry[open]::details-content
       </div>
       ${groups.map((g) => {
         const checks = doctor.filter((c) => c.group === g);
-        const issues = checks.filter((c) => c.status !== 'ok').length;
+        const issues = checks.filter((c) => c.status === 'warn' || c.status === 'error').length;
         // Passing groups collapse; groups with issues open with issues first.
         const ordered = [...checks].sort((a, b) => (a.status === 'ok') - (b.status === 'ok'));
-        return `<details class="check-group"${issues ? ' open' : ''}><summary><h2>${esc(g)}</h2><span class="status ${issues ? 'warn' : 'ok'}">${issues ? `${issues} to look at` : `${checks.length} passed`}</span></summary><table class="table"><tbody>${ordered.map((c) => `
+        const notes = checks.length - issues - checks.filter((c) => c.status === 'ok').length;
+        return `<details class="check-group"${issues ? ' open' : ''}><summary><h2>${esc(g)}</h2><span class="status ${issues ? 'warn' : 'ok'}">${issues ? `${issues} to look at` : notes ? `${notes} note${notes === 1 ? '' : 's'}` : `${checks.length} passed`}</span></summary><table class="table"><tbody>${ordered.map((c) => `
         <tr><td><div class="check"><span class="status ${esc(c.status)}">${icon(statusIcon[c.status] || 'info')}<span class="sr">${esc(c.status)}</span></span>
           <span>${esc(c.name)}</span>
           <span>${/^[~/]|^[A-Za-z]:\\/.test(c.message) ? `<code>${esc(c.message)}</code>` : esc(c.message)}${c.status !== 'ok' && (c.fix || c.cmd) ? `<span class="hint">${esc(c.fix || '')}${c.cmd ? ` <code>${esc(c.cmd)}</code>` : ''}</span>` : ''}</span>
@@ -994,13 +999,14 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     if ((m = /^mcp-copy-(.+)$/.exec(op))) return `MCP copy from ${m[1]}`;
     if ((m = /^mcp-remove-(.+)$/.exec(op))) return `MCP remove ${m[1]}`;
     if (op === 'mcp-sync') return 'MCP sync with the pool';
+    if (op === 'autoupdate-off') return 'Turn off Claude\'s own updater';
     if (/^restore-/.test(op)) return 'Before a restore';
     return op;
   }
   function viewBackups() {
     if (!backups.length) return '';
     return `<div class="backups"><h2>Backups</h2><p>cchost saves a config file before every change it makes to it, here or in the terminal. The newest 30 are kept.</p>
-      <table class="table"><tbody>${backups.map((b) => `<tr><td><div class="backup-row"><div class="what"><b>${esc(backupTitle(b.op))}</b> <span class="muted">${esc(relTime(b.createdAt))}</span><code>${esc(b.files.join(', '))}</code></div>
+      <table class="table"><tbody>${backups.map((b) => `<tr><td><div class="backup-row"><div class="what"><b>${esc(backupTitle(b.op))}</b> <span class="muted">${esc(relTime(b.createdAt))}</span><code>${esc(b.entries.map((e) => e.path || e.label).join(', '))}</code></div>
         <button class="btn" type="button" data-act="restore" data-id="${esc(b.id)}">${icon('undo')}Restore…</button></div></td></tr>`).join('')}</tbody></table></div>`;
   }
   function viewActivity() {
@@ -1084,12 +1090,13 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     return `<div class="plan${plan.stale ? ' stale' : ''}" id="plan-preview" ${plan.stale ? 'aria-busy="true"' : ''}>
       <div class="plan-head">${icon('info')}Preview — ${esc(plan.title)}<span class="tag">nothing changed yet</span></div>
       ${linesHtml(plan.lines, false)}
+      ${plan.conflict ? `<p class="plan-why conflict" role="alert">Changed on disk since this preview. Preview again to see what would change now.</p>` : ''}
       ${held ? `<p class="plan-why">Sharing replaces this profile's copy with the shared one. <b>Share with backup</b> first renames the copy to <code>&lt;name&gt;.cchost-backup-&lt;time&gt;</code> in the profile folder, so nothing is deleted or merged.</p>` : ''}
       <div class="plan-foot">
         <span class="note">${note}</span>
         <button class="btn" type="button" data-act="plan-cancel">Cancel</button>
         ${held ? `<button class="btn${changes ? '' : ' primary'}" type="button" data-act="plan-backup" ${plan.stale ? 'disabled' : ''}>${icon('copy')}Share with backup</button>` : ''}
-        ${held && !changes ? '' : `<button class="btn ${confirmName ? 'danger solid' : 'primary'}" type="button" data-act="plan-apply" ${plan.applying || plan.stale || blocked || (!changes && !confirmName) || (confirmName && panelState.confirm !== panelState.profile) ? 'disabled' : ''}>
+        ${plan.conflict ? `<button class="btn primary" type="button" data-act="plan-repreview">Preview again</button>` : held && !changes ? '' : `<button class="btn ${confirmName ? 'danger solid' : 'primary'}" type="button" data-act="plan-apply" ${plan.applying || plan.stale || blocked || (!changes && !confirmName) || (confirmName && panelState.confirm !== panelState.profile) ? 'disabled' : ''}>
           ${plan.applying ? icon('loader', 'spin') + 'Applying…' : forget ? 'Forget name' : confirmName ? 'Remove profile' : held ? `Apply ${changes}` : 'Apply'}
         </button>`}
       </div></div>`;
@@ -1114,8 +1121,8 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     }, 180);
     let result;
     try {
-      const { lines } = await api('/api/preview', body);
-      result = { body, title, lines };
+      const { lines, expect } = await api('/api/preview', body);
+      result = { body, title, lines, expect };
     } catch (err) {
       result = { error: err.message };
     }
@@ -1141,7 +1148,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
 
   async function apply() {
     const plan = panelState.plan;
-    const body = { ...plan.body };
+    const body = { ...plan.body, expect: plan.expect };
     if (body.action === 'remove') body.confirm = panelState.confirm;
     plan.applying = true;
     panelState.busy = true;
@@ -1162,7 +1169,10 @@ details.check-group[open]::details-content, details.entry[open]::details-content
       loadMcp();
       loadBackups();
     } catch (err) {
-      panelState.plan = { error: err.message };
+      // Stale preview: keep it and the user's choices, and ask for a fresh one.
+      panelState.plan = err.stale ? { ...plan, applying: false, conflict: true } : { error: err.message };
+      announce(err.stale ? 'Changed on disk since the preview. Preview again.' : err.message);
+      if (err.status) { loadActivity(); loadState(); loadBackups(); }
     }
     panelState.busy = false;
     renderPanel();
@@ -1401,9 +1411,9 @@ details.check-group[open]::details-content, details.entry[open]::details-content
       const f = panelState.form;
       const incomplete = !body.name || (f.custom && (!f.endpoint.base_url.trim() || !f.endpoint.auth_token.trim()));
       if (incomplete) { panelState.plan = null; renderPanelKeepFocus(); return; }
-      api('/api/preview', body).then(({ lines }) => {
+      api('/api/preview', body).then(({ lines, expect }) => {
         if (!panelState || panelState.type !== 'add') return;
-        panelState.plan = { body, title: `Add profile ${body.name}`, lines };
+        panelState.plan = { body, title: `Add profile ${body.name}`, lines, expect };
         renderPanelKeepFocus();
       }).catch((err) => {
         if (!panelState || panelState.type !== 'add') return;
@@ -1502,6 +1512,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
       if (el) el.focus();
     }
     if (act === 'plan-apply') apply();
+    if (act === 'plan-repreview') preview(panelState.plan.body, panelState.plan.title, panelState.section);
     if (act === 'rerun') loadDoctor();
     if (act === 'fix') {
       openPanel({ type: 'fix' });

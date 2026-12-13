@@ -26,7 +26,7 @@ function showSkillHint(args) {
     if (!require('../lib/agent').skillStatus().installed) {
       process.stderr.write(`\n${color.stderr.dim('Tip: let your AI agent set up and manage cchost: cchost skill install')}\n`);
     }
-    profiles.writeRegistry({ ...reg, skillHintShown: true });
+    profiles.setRegistryKey('skillHintShown', true);
   } catch { /* hints never break a command */ }
 }
 

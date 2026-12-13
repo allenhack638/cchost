@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import cli from '../lib/cli/index.js';
 import profiles from '../lib/profiles.js';
 import agent from '../lib/agent.js';
+import commands from '../lib/cli/commands.js';
 import statusCli from '../lib/cli/status.js';
 
 const SECRET = 'sk-SENTINEL-5e4d3c2b1a0987654321';
@@ -213,18 +214,7 @@ describe('agent guides and skills', () => {
       ...agent.topics().map((t) => path.join(agent.GUIDES_DIR, `${t}.md`)),
       ...agent.skillNames().map((n) => path.join(agent.SKILLS_DIR, n, 'SKILL.md')),
     ];
-    const known = {
-      status: ['--json'], add: ['--existing', '--dry-run', '--json', '--private', '--custom', '--base-url'],
-      use: null, list: ['--json'], link: ['--projects', '--tools', '--config', '--backup', '--dry-run', '--json'],
-      unlink: ['--projects', '--tools', '--config', '--dry-run', '--json'], copy: ['--force', '--dry-run', '--json'],
-      remove: ['--yes', '--force', '--dry-run', '--json'], doctor: ['--fix', '--force', '--dry-run', '--json'],
-      mcp: ['--server', '--scope', '--project', '--force', '--dry-run', '--json'], backups: ['--json'],
-      restore: ['--dry-run', '--json'], update: ['--dry-run', '--json'], agent: [], skill: ['--profile', '--dry-run', '--json'], token: ['--stdin'],
-      ui: [], help: [],
-      pin: ['--path', '--dry-run', '--json'], unpin: ['--path', '--dry-run', '--json'], pins: ['--json'], which: ['--json'],
-      go: null, find: ['--since', '-n', '--profile', '--project', '--json', '--global'], open: ['--fork', '--global', '--profile', '--cwd'],
-      index: ['--global', '--json'],
-    };
+    const known = Object.fromEntries(commands.names().map((n) => [n, commands.allFlags(commands.find(n))]));
     const found = [];
     for (const f of files) {
       const md = fs.readFileSync(f, 'utf8');

@@ -2,10 +2,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
+import crypto from 'node:crypto';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import uiServer from '../lib/ui/server.js';
 import cli from '../lib/cli/index.js';
 import update from '../lib/update.js';
+import backup from '../lib/backup.js';
+import { createRequire } from 'node:module';
+
+// The server's own instance, so a test can swap an action.
+const actions = createRequire(import.meta.url)('../lib/actions.js');
 
 // Raw http.request so tests control the Host header (fetch forbids it).
 function request(port, { method = 'GET', path: p = '/', headers = {}, body } = {}) {
@@ -197,6 +203,8 @@ describe('cchost ui server', () => {
 
   it('refuses to remove a profile without the typed name', async () => {
     const res = await post('/api/apply', { action: 'remove', profile: 'work' });
+    expect(res.status).toBe(400);
+    expect(res.json).toMatchObject({ stale: false, error: expect.stringMatching(/confirm/) });
     expect(res.json.entry.ok).toBe(false);
     expect(fs.existsSync(path.join(tmpHome, '.claude-profiles', 'work'))).toBe(true);
     const ok = await post('/api/apply', { action: 'remove', profile: 'work', confirm: 'work' });
@@ -247,6 +255,97 @@ describe('cchost ui server', () => {
     const undo = await post('/api/apply', { action: 'restore', id: backups.json.backups[0].id });
     expect(undo.json.entry.ok).toBe(true);
     expect(fs.existsSync(path.join(tmpHome, '.claude-profiles', 'work', '.claude.json'))).toBe(false);
+  });
+
+  it('previews return expect hashes; a stale apply is a 409 that changes nothing', async () => {
+    const SECRET = 'SENTINEL-stale-secret-77aa66bb55cc';
+    const f = path.join(tmpHome, '.claude-profiles', 'kimi', '.claude.json');
+    fs.writeFileSync(f, JSON.stringify({ mcpServers: { db: { command: 'db', env: { K: SECRET } } } }));
+    const work = path.join(tmpHome, '.claude-profiles', 'work', '.claude.json');
+    fs.writeFileSync(work, JSON.stringify({ numStartups: 1 }));
+    const body = { action: 'mcp-copy', from: 'kimi', to: ['work'], servers: ['db'] };
+    const prev = await post('/api/preview', body);
+    expect(prev.status).toBe(200);
+    expect(Object.values(prev.json.expect)).toContain(crypto.createHash('sha256').update(fs.readFileSync(work)).digest('hex'));
+    expect(prev.text).not.toContain(SECRET);
+
+    fs.writeFileSync(work, JSON.stringify({ numStartups: 2 }));
+    const stale = await post('/api/apply', { ...body, expect: prev.json.expect });
+    expect(stale.status).toBe(409);
+    expect(stale.json).toMatchObject({ stale: true });
+    expect(stale.text).not.toContain(SECRET);
+    expect(JSON.parse(fs.readFileSync(work, 'utf8'))).toEqual({ numStartups: 2 });
+
+    const again = await post('/api/preview', body);
+    const ok = await post('/api/apply', { ...body, expect: again.json.expect });
+    expect(ok.status).toBe(200);
+    expect(ok.json.entry.ok).toBe(true);
+    expect(ok.text).not.toContain(SECRET);
+    expect(JSON.parse(fs.readFileSync(work, 'utf8')).mcpServers.db.env.K).toBe(SECRET);
+
+    expect((await post('/api/apply', { ...body, expect: { 'not/absolute': 'x' } })).status).toBe(400);
+  });
+
+  it('a source file Claude rewrites after the preview does not make the apply stale', async () => {
+    const src = path.join(tmpHome, '.claude-profiles', 'kimi', '.claude.json');
+    fs.writeFileSync(src, JSON.stringify({ numStartups: 1, mcpServers: { db: { command: 'db' } } }));
+    const work = path.join(tmpHome, '.claude-profiles', 'work', '.claude.json');
+    const body = { action: 'mcp-copy', from: 'kimi', to: ['work'], servers: ['db'] };
+    const prev = await post('/api/preview', body);
+    expect(Object.keys(prev.json.expect)).not.toContain(fs.realpathSync(src));
+    fs.writeFileSync(src, JSON.stringify({ numStartups: 2, mcpServers: { db: { command: 'db' } } }));
+    const ok = await post('/api/apply', { ...body, expect: prev.json.expect });
+    expect(ok.status).toBe(200);
+    expect(JSON.parse(fs.readFileSync(work, 'utf8')).mcpServers.db.command).toBe('db');
+  });
+
+  it('runs one apply at a time', async () => {
+    const original = actions.ACTIONS.unpin;
+    let running = 0;
+    let most = 0;
+    actions.ACTIONS.unpin = async () => {
+      running++;
+      most = Math.max(most, running);
+      await new Promise((r) => setTimeout(r, 30));
+      running--;
+      return [{ n: null, resource: null, label: 'pin', kind: 'same', text: 'ok' }];
+    };
+    try {
+      const res = await Promise.all([1, 2, 3].map(() => post('/api/apply', { action: 'unpin' })));
+      expect(res.map((r) => r.status)).toEqual([200, 200, 200]);
+      expect(most).toBe(1);
+    } finally {
+      actions.ACTIONS.unpin = original;
+    }
+  });
+
+  it('answers apply failures with their status, not 200', async () => {
+    const res = await post('/api/apply', { action: 'restore', id: 'nope' });
+    expect(res.status).toBe(409);
+    expect(res.json.stale).toBe(false);
+    expect(res.json.entry.ok).toBe(false);
+    const act = await request(port, { path: '/api/activity', headers: auth() });
+    expect(act.json.activity[0].ok).toBe(false);
+  });
+
+  it('lists path-less backup kinds and never sends Keychain details', async () => {
+    const SECRET = 'SENTINEL-keychain-5544332211';
+    const tx = backup.begin('login-move');
+    tx.keychain({ service: `svc-${SECRET}`, account: `acct-${SECRET}`, secret: SECRET });
+    const id = tx.done();
+    const list = await request(port, { path: '/api/backups', headers: auth() });
+    expect(list.text).not.toContain(SECRET);
+    const b = list.json.backups.find((x) => x.id === id);
+    expect(b).toMatchObject({ files: [], secret: true, entries: [{ kind: 'keychain', path: null, label: 'Keychain login' }] });
+    const prev = await post('/api/preview', { action: 'restore', id });
+    expect(prev.status).toBe(409);
+    expect(prev.text).not.toContain(SECRET);
+    const ap = await post('/api/apply', { action: 'restore', id });
+    expect(ap.status).toBe(409);
+    expect(ap.json.stale).toBe(false);
+    expect(ap.text).not.toContain(SECRET);
+    const act = await request(port, { path: '/api/activity', headers: auth() });
+    expect(act.text).not.toContain(SECRET);
   });
 
   it('names the existing account and refuses sharing changes on it', async () => {

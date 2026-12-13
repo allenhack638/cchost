@@ -5,6 +5,60 @@ All notable changes to `cchost` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `cchost doctor` warns when a settings file lets Claude update itself:
+  sessions not started by cchost (cmux, plain claude, VS Code) run Claude's own
+  updater against the same install. `cchost doctor --fix` (or Fix in the web
+  view) sets `env.DISABLE_AUTOUPDATER="1"`, backed up first. A settings file
+  that links outside `~/.claude*` (dotfiles, nix) is named but left alone.
+  `cchost update claude` mentions it when it is missing.
+- `cchost doctor` checks every settings file for a bad `skillOverrides`
+  value, which makes Claude ignore the whole file.
+- An "Accounts" doctor group: two profiles on one account, a login without
+  account details or the reverse, `.claude.json` readable by others (safe fix:
+  chmod 600), and Keychain logins no profile uses (info only, never deleted).
+  The Keychain is read for attributes only, never the secret.
+- `cchost doctor` notes a newer Claude Code from the update cache.
+- `cchost update claude` skips wrappers such as cmux's claude shim and updates
+  the real install; it says how many sessions keep the old version, and on
+  Windows waits until none are running.
+- `cchost doctor --verbose`.
+
+### Removed
+
+- The `cchost env` stub. It only pointed at `cchost add <profile> --custom`
+  (endpoint setup) and `cchost list <profile>` (view it) since v0.3.1.
+- The `cchost migrate` alias. Use `cchost copy`.
+
+### Changed
+
+- `cchost --help` is shorter and lists every command from one table; the
+  note on the `cc` alias and the C compiler moved to `cchost help cc`.
+- The npm package no longer ships `CHANGELOG.md`.
+- Changes made from the CLI, `cchost doctor --fix` and the web view take one
+  shared lock, and the web view applies one change at a time without blocking
+  while it waits.
+- Backups record what kind of thing each entry is and its file mode. Restore
+  puts the mode back (never readable by others) and refuses backups from a
+  newer cchost, links, removed profile folders and unknown
+  entries before changing anything. Backups holding a secret are deleted
+  after 7 days.
+- `cchost doctor` prints only what needs a look plus a one-line summary, and
+  no longer drops the Profiles, MCP, Agent and Search groups. A new `info`
+  status marks things worth knowing that are not problems.
+
+### Fixed
+
+- `~/.cchost-backups` was readable by other users; it is now 0700, including
+  existing folders.
+- The web view answered every failed apply with HTTP 200. A preview that is
+  out of date now gets 409 ("changed on disk, preview again") and keeps your
+  pending change; other failures get their own error status.
+- Two backups made in the same millisecond could share an id.
+
 ## [0.8.5] - 2026-11-22
 
 ### Fixed

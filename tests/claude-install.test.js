@@ -4,6 +4,8 @@ import path from 'node:path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import install from '../lib/claude-install.js';
 import doctor from '../lib/doctor.js';
+import spawnLib from '../lib/spawn.js';
+import cli from '../lib/cli/index.js';
 
 const isWin = process.platform === 'win32';
 const OLD = Date.now() - 60 * 60 * 1000;
@@ -106,7 +108,9 @@ describe('Claude Code install repair', () => {
     fs.writeFileSync(install.lockFile(), JSON.stringify({ pid: 2 ** 22 + 7, at: Date.now() }));
     expect(install.acquireLock()).toBe(true);
     install.releaseLock();
-    fs.writeFileSync(install.lockFile(), JSON.stringify({ pid: process.pid, at: Date.now() - install.LOCK_STALE_MS - 1 }));
+    const old = (Date.now() - install.LOCK_STALE_MS - 1000) / 1000;
+    fs.writeFileSync(install.lockFile(), JSON.stringify({ pid: process.pid, at: old * 1000 }));
+    fs.utimesSync(install.lockFile(), old, old);
     expect(install.acquireLock()).toBe(true);
     install.releaseLock();
   });
@@ -130,11 +134,11 @@ describe('Claude Code install repair', () => {
   it('never removes a lock while another process is reclaiming it', () => {
     fs.mkdirSync(path.dirname(install.lockFile()), { recursive: true });
     fs.writeFileSync(install.lockFile(), JSON.stringify({ pid: 2 ** 22 + 7, at: Date.now(), token: 'dead' }));
-    fs.writeFileSync(`${install.lockFile()}.guard`, '1');
+    fs.writeFileSync(`${install.lockFile()}.guard-dead.0`, '1');
     expect(install.acquireLock()).toBe(false);
     expect(JSON.parse(fs.readFileSync(install.lockFile(), 'utf8')).token).toBe('dead');
     const old = (Date.now() - 2 * 60 * 1000) / 1000;
-    fs.utimesSync(`${install.lockFile()}.guard`, old, old);
+    fs.utimesSync(`${install.lockFile()}.guard-dead.0`, old, old);
     expect(install.acquireLock()).toBe(true);
     install.releaseLock();
     expect(fs.existsSync(install.lockFile())).toBe(false);
@@ -142,7 +146,7 @@ describe('Claude Code install repair', () => {
 
   it('releases its own lock even while a crashed process left the guard behind', () => {
     expect(install.acquireLock()).toBe(true);
-    fs.writeFileSync(`${install.lockFile()}.guard`, '1');
+    fs.writeFileSync(`${install.lockFile()}.guard-x.0`, '1');
     install.releaseLock();
     expect(fs.existsSync(install.lockFile())).toBe(false);
   });
@@ -265,5 +269,78 @@ describe('Claude Code install repair', () => {
     expect(check.status).toBe('warn');
     await check.fix.apply(() => {});
     expect(fs.existsSync(path.join(binDir, '.claude-KkVpuBou'))).toBe(false);
+  });
+  function wrapper(dir) {
+    touch(path.join(dir, 'claude'), '#!/bin/bash\n# claude wrapper - injects hooks\nexec "$REAL" --settings x "$@"\n');
+    fs.chmodSync(path.join(dir, 'claude'), 0o755);
+    return path.join(dir, 'claude');
+  }
+
+  it.skipIf(isWin)('resolveRealClaude skips a wrapper that execs another claude', () => {
+    healthy();
+    const shim = wrapper(path.join(tmp, 'cmux', 'bin'));
+    process.env.PATH = path.dirname(shim) + path.delimiter + binDir;
+    const r = spawnLib.resolveRealClaude();
+    expect(r.bin).toBe(path.join(binDir, 'claude'));
+    expect(r.wrappers).toEqual([shim]);
+    process.env.PATH = binDir;
+    expect(spawnLib.resolveRealClaude()).toEqual({ bin: path.join(binDir, 'claude'), wrappers: [] });
+  });
+
+  it.skipIf(isWin)('a plain script claude is a real install, not a wrapper', () => {
+    const native = path.join(tmp, 'local', 'bin');
+    touch(path.join(native, 'claude'), '#!/bin/sh\necho "2.1.300 (Claude Code)"\n');
+    process.env.PATH = native;
+    expect(spawnLib.resolveRealClaude().bin).toBe(path.join(native, 'claude'));
+  });
+
+  it.skipIf(isWin)('update targets the real install and the dry run names the wrapper', async () => {
+    healthy();
+    const shim = wrapper(path.join(tmp, 'cmux', 'bin'));
+    process.env.PATH = path.dirname(shim) + path.delimiter + binDir;
+    let out = '';
+    await install.update({ write: (t) => { out += t; }, dryRun: true, live: async () => [] });
+    expect(out).toContain(`via wrapper ${shim}`);
+    expect(out).toMatch(/Would run: npm install/);
+  });
+
+  it('says how many sessions keep the old version', async () => {
+    interrupted();
+    let out = '';
+    const live = async () => [{ pid: 1 }, { pid: 2 }];
+    await install.update({ write: (t) => { out += t; }, dryRun: true, live, platform: 'darwin' });
+    expect(out).toContain('2 sessions running; they keep the old version until restarted');
+  });
+
+  it('refuses on Windows while sessions run', async () => {
+    interrupted();
+    const live = async () => [{ pid: 1 }];
+    const npm = () => { throw new Error('ran'); };
+    await expect(install.update({ write: () => {}, live, platform: 'win32', npm })).rejects.toThrow(/1 session running.*close/i);
+    expect(fs.existsSync(install.lockFile())).toBe(false);
+  });
+  it('on Windows, names the session files it could not check so a stale one can be removed', async () => {
+    interrupted();
+    const live = async () => [{ pid: 4321, configDir: path.join(tmp, 'p'), verified: false }];
+    const npm = () => { throw new Error('ran'); };
+    const err = await install.update({ write: () => {}, live, platform: 'win32', npm }).catch((e) => e);
+    expect(err.message).toMatch(/could not check/i);
+    expect(err.message).toContain(path.join(tmp, 'p', 'sessions', '4321.json'));
+  });
+
+  it('update claude hints at turning off Claude\'s own updater, without writing it', async () => {
+    healthy();
+    fs.mkdirSync(path.join(tmp, '.claude-profiles', 'a'), { recursive: true });
+    fs.mkdirSync(path.join(tmp, '.claude'));
+    let out = '';
+    const orig = process.stdout.write;
+    process.stdout.write = (t) => { out += t; return true; };
+    try {
+      await cli.run(['update', 'claude', '--dry-run']);
+    } finally {
+      process.stdout.write = orig;
+    }
+    expect(out).toMatch(/DISABLE_AUTOUPDATER.*cchost doctor --fix/);
+    expect(fs.existsSync(path.join(tmp, '.claude', 'settings.json'))).toBe(false);
   });
 });
