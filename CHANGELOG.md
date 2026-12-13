@@ -16,7 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   `--pin=X` holds Claude Code at a version (plain update stops there; the
   update notice and doctor say "pinned at X"), `--unpin` removes it. Every
   change is recorded in `~/.claude-profiles/.claude-versions.json` (0600, last
-  20) before it runs. npm installs run `npm install -g ...@X`, the native
+  20) before it runs, and dropped again if the installer fails or nothing
+  changed. npm installs run `npm install -g ...@X`, the native
   install runs `claude install X`; Homebrew and winget get the command to run.
 
 - `cchost repos` lists every folder Claude Code has been used in, by any
@@ -36,8 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - MCP servers per folder. `cchost repo` (and `--json`, `/api/repo`) lists
   the user, local, `.mcp.json` and plugin servers Claude would load there,
   each with a status: on, denied, denied-locked (by user, team or managed
-  settings), disabled for project, tools hidden (`permissions.deny`) or
-  plugin off. Only the public view of each server is shown: no env or header
+  settings), disabled for project, tools hidden (`permissions.deny`), plugin
+  off, waits for approval (a `.mcp.json` server not yet approved) or not
+  allowed (outside `allowedMcpServers`). Only the public view of each server is shown: no env or header
   values, secret-looking args and URL parts masked. The Repos page has an MCP
   tab, and `repo-set` takes `{kind: "mcp", key, value: "off"|"inherit"}`: it
   adds or removes a `{serverName}` entry in `deniedMcpServers` of the folder's

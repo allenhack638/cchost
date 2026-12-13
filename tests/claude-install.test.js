@@ -344,3 +344,49 @@ describe('Claude Code install repair', () => {
     expect(fs.existsSync(path.join(tmp, '.claude', 'settings.json'))).toBe(false);
   });
 });
+
+describe('npm view', () => {
+  let tmp;
+  const saved = {};
+
+  beforeEach(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-view-'));
+    saved.PATH = process.env.PATH;
+    saved.fetch = globalThis.fetch;
+  });
+
+  afterEach(() => {
+    process.env.PATH = saved.PATH;
+    globalThis.fetch = saved.fetch;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  it.skipIf(isWin)('the timeout holds even when a child of npm keeps the output open', async () => {
+    const t = Date.now();
+    const r = await install.capture('sh', ['-c', 'sleep 5 & sleep 5'], 200);
+    expect(r.status).toBe(null);
+    expect(Date.now() - t).toBeLessThan(2000);
+  });
+
+  it('without npm on PATH, asks the public registry', async () => {
+    process.env.PATH = tmp;
+    const urls = [];
+    globalThis.fetch = async (u) => { urls.push(String(u)); return { status: 200, ok: true, json: async () => ({ version: '2.1.350' }) }; };
+    expect(await install.viewVersion('2.1.350')).toBe('2.1.350');
+    expect(urls).toHaveLength(1);
+  });
+
+  it('without npm.cmd on a Windows PATH, asks the public registry instead of the shell', async () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    process.env.PATH = tmp;
+    fs.writeFileSync(path.join(tmp, 'npm'), '');
+    globalThis.fetch = async () => ({ status: 200, ok: true, json: async () => ({ version: '2.1.350' }) });
+    try {
+      expect(install.npmOnPath()).toBe(false);
+      expect(await install.viewVersion('2.1.350')).toBe('2.1.350');
+    } finally {
+      Object.defineProperty(process, 'platform', platform);
+    }
+  });
+});

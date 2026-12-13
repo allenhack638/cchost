@@ -4,6 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import repos from '../lib/repos.js';
+import paths from '../lib/paths.js';
 import cli from '../lib/cli/index.js';
 
 const SECRET = 'sk-SENTINEL-repos-0123456789abcdef';
@@ -486,6 +487,7 @@ describe('mcp', () => {
     write(path.join(L.repo, '.claude', 'settings.local.json'), {
       enabledPlugins: { 'rplug@rmkt': false },
       deniedMcpServers: [{ serverName: 'localsrv' }, { serverUrl: 'https://api.example.com/*' }, { serverCommand: ['keep', 'me'] }],
+      enabledMcpjsonServers: ['projsrv', 'hidden'],
     });
   });
 
@@ -573,6 +575,60 @@ describe('mcp', () => {
 
   it('home is read-only for MCP too', () => {
     expect(repos.effective(home, 'default').mcp.every((s) => s.locked)).toBe(true);
+  });
+
+  it.skipIf(!paths.CASE_INSENSITIVE)('finds the .claude.json entry under another spelling of the folder', () => {
+    const spelled = process.platform === 'win32' ? L.repo.replace(/\\/g, '/') : L.repo.toUpperCase();
+    write(path.join(home, '.claude.json'), { projects: { [spelled]: { mcpServers: { localsrv: { command: 'l' } }, disabledMcpServers: ['localsrv'] } } });
+    write(path.join(L.repo, '.claude', 'settings.local.json'), {});
+    expect(row(repos.effective(L.repo, 'default'), 'localsrv')).toMatchObject({ scope: 'local', status: 'disabled-for-project' });
+  });
+
+  it('a server outside allowedMcpServers is off and locked', () => {
+    write(process.env.CCHOST_MANAGED_SETTINGS, { allowedMcpServers: [{ serverName: 'db' }] });
+    write(path.join(L.repo, '.claude', 'settings.local.json'), { enabledMcpjsonServers: ['projsrv'] });
+    const eff = repos.effective(L.repo, 'default');
+    expect(row(eff, 'projsrv')).toMatchObject({ status: 'not-allowed', effective: 'off', locked: true });
+    expect(row(eff, 'projsrv').reason).toMatch(/allowedMcpServers/);
+    expect(row(eff, 'db').status).toBe('disabled-for-project');
+    expect(row(eff, 'mgd').status).toBe('not-allowed');
+    expect(row(eff, 'urlsrv').status).toBe('not-allowed');
+  });
+
+  it('allowedMcpServers: lists from every file add up, serverCommand and serverUrl entries bind their type', () => {
+    write(process.env.CCHOST_MANAGED_SETTINGS, { allowedMcpServers: [{ serverCommand: ['u'] }] });
+    write(path.join(L.repo, '.claude', 'settings.local.json'), { allowedMcpServers: [{ serverName: 'mgd' }, { serverName: 'projsrv' }, { serverUrl: 'https://nomatch.example/*' }], enabledMcpjsonServers: ['projsrv'] });
+    const eff = repos.effective(L.repo, 'default');
+    expect(row(eff, 'mgd').status).toBe('not-allowed');
+    expect(row(eff, 'projsrv').status).toBe('not-allowed');
+    expect(row(eff, 'userdenied').status).toBe('denied-locked');
+    write(process.env.CCHOST_MANAGED_SETTINGS, { allowedMcpServers: [{ serverUrl: 'https://api.example.com/*' }] });
+    write(path.join(L.repo, '.claude', 'settings.local.json'), { allowedMcpServers: [{ serverName: 'mgd' }] });
+    expect(row(repos.effective(L.repo, 'default'), 'urlsrv').status).toBe('on');
+    expect(row(repos.effective(L.repo, 'default'), 'mgd').status).toBe('on');
+    write(process.env.CCHOST_MANAGED_SETTINGS, { allowedMcpServers: [], allowManagedMcpServersOnly: true });
+    expect(row(repos.effective(L.repo, 'default'), 'mgd').status).toBe('not-allowed');
+  });
+
+  it('a .mcp.json server waits for approval until enabled', () => {
+    write(path.join(L.repo, '.claude', 'settings.local.json'), {});
+    const st = () => row(repos.effective(L.repo, 'default'), 'projsrv');
+    expect(st()).toMatchObject({ status: 'pending-approval', effective: 'off', locked: false });
+    write(path.join(L.repo, '.claude', 'settings.local.json'), { enableAllProjectMcpServers: true });
+    expect(st().status).toBe('on');
+    write(path.join(L.repo, '.claude', 'settings.local.json'), { enableAllProjectMcpServers: true, disabledMcpjsonServers: ['projsrv'] });
+    expect(st().status).toBe('disabled-for-project');
+  });
+
+  it('a serverUrl pattern full of stars cannot stall the check', () => {
+    write(path.join(L.repo, '.claude', 'settings.json'), { deniedMcpServers: [{ serverUrl: 'h*a*a*a*a*a*a*a*a*a*a*a*a*b' }] });
+    write(path.join(L.repo, '.mcp.json'), { mcpServers: { slow: { type: 'http', url: `h${'a'.repeat(40)}` }, fast: { type: 'http', url: `h${'a'.repeat(40)}b` } } });
+    write(path.join(L.repo, '.claude', 'settings.local.json'), { enabledMcpjsonServers: ['slow', 'fast'] });
+    const t = Date.now();
+    const eff = repos.effective(L.repo, 'default');
+    expect(Date.now() - t).toBeLessThan(1000);
+    expect(row(eff, 'slow').status).toBe('on');
+    expect(row(eff, 'fast').status).toBe('denied-locked');
   });
 
   it('counts deniedMcpServers names as overrides', async () => {

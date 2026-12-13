@@ -329,7 +329,7 @@ So Claude Code started by cchost does not update itself (cchost sets `DISABLE_AU
 - `cchost update claude` updates it once, holding a lock so two updates never overlap, and removes what an earlier interrupted update left behind.
 - `cchost doctor` spots an update that stopped halfway, and `cchost doctor --fix` repairs it.
 - `cchost update claude --version=2.1.341` (or `stable` / `latest`) installs an exact version after checking npm has it; going back needs `--force` or a yes at the terminal.
-- `cchost update claude --rollback` reinstalls the version before cchost's last change (history of 20 in `~/.claude-profiles/.claude-versions.json`; run it again to step further back).
+- `cchost update claude --rollback` reinstalls the version before cchost's last change (history of 20 in `~/.claude-profiles/.claude-versions.json`, failed and no-op updates not kept; run it again to step further back).
 - `cchost update claude --pin=2.1.341` holds Claude Code there: a plain update installs that version and no newer, and the notice says "pinned at". `--unpin` removes it.
 - Homebrew and winget installs are left to their package manager; cchost prints the command to run.
 

@@ -972,7 +972,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
   const SKILL_VALUES = ['on', 'name-only', 'user-invocable-only', 'off'];
   const SOURCE_TEXT = { user: 'you', project: 'team', own: 'this folder\'s own file', local: 'this folder', default: 'default' };
   const SCOPE_TEXT = { user: 'yours', project: 'team', other: 'not on disk', plugin: 'plugin', local: 'this folder, this profile' };
-  const MCP_TEXT = { on: 'on', denied: 'off', 'denied-locked': 'off', 'disabled-for-project': 'disabled for project', 'tools-hidden': 'on, tools hidden', 'plugin-off': 'off (plugin off)' };
+  const MCP_TEXT = { on: 'on', denied: 'off', 'denied-locked': 'off', 'disabled-for-project': 'disabled for project', 'tools-hidden': 'on, tools hidden', 'plugin-off': 'off (plugin off)', 'pending-approval': 'waits for approval', 'not-allowed': 'off (not allowed)' };
   const TAB_TEXT = { skills: 'skills', plugins: 'plugins', mcp: 'MCP servers' };
   const rowKey = (kind, row) => (kind === 'plugin' ? row.id : row.key);
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;

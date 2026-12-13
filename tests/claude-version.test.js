@@ -24,6 +24,7 @@ if [ "$1" = view ]; then
   exit 1
 fi
 if [ "$1" = install ]; then
+  [ -n "$FAKE_FAIL" ] && exit 1
   for a; do last="$a"; done
   v="\${last#@anthropic-ai/claude-code@}"
   [ "$v" = latest ] && v="$FAKE_LATEST"
@@ -56,7 +57,7 @@ describe.skipIf(isWin)('cchost update claude --version / --rollback / --pin', ()
   let log;
   let originalHomedir;
   const saved = {};
-  const ENV = ['CCHOST_NPM_ROOT', 'PATH', 'FAKE_LOG', 'FAKE_ROOT', 'FAKE_OFFLINE', 'FAKE_PUBLISHED', 'FAKE_LATEST', 'FAKE_STABLE', 'FAKE_LINK'];
+  const ENV = ['CCHOST_NPM_ROOT', 'PATH', 'FAKE_LOG', 'FAKE_ROOT', 'FAKE_OFFLINE', 'FAKE_PUBLISHED', 'FAKE_LATEST', 'FAKE_STABLE', 'FAKE_LINK', 'FAKE_FAIL'];
 
   const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean) : []);
   const installs = () => calls().filter((c) => /^(install|claude install)/.test(c));
@@ -242,6 +243,34 @@ describe.skipIf(isWin)('cchost update claude --version / --rollback / --pin', ()
     await run(['--rollback']);
     await run(['--rollback']);
     expect(installs().map((c) => c.split('@').at(-1))).toEqual(['2.1.341', '2.1.350', '2.1.341', '2.1.300']);
+  });
+
+  it('a failed rollback leaves no undo mark: the next one still steps back one', async () => {
+    npmInstalled('2.1.300');
+    await run(['--version=2.1.341']);
+    await run(['--version=2.1.350']);
+    process.env.FAKE_FAIL = '1';
+    expect((await run(['--rollback'])).code).toBe(1);
+    delete process.env.FAKE_FAIL;
+    expect((await run(['--rollback'])).code).toBe(0);
+    expect(installs().at(-1)).toMatch(/@2\.1\.341$/);
+  });
+
+  it('a failed update is not recorded', async () => {
+    npmInstalled('2.1.341');
+    process.env.FAKE_FAIL = '1';
+    expect((await run(['--version=2.1.350'])).code).toBe(1);
+    expect(fs.existsSync(historyFile()) ? history() : []).toEqual([]);
+  });
+
+  it('an update that changes nothing is not recorded and keeps rollback possible', async () => {
+    npmInstalled('2.1.341');
+    await run(['--version=2.1.350']);
+    process.env.FAKE_LATEST = '2.1.350';
+    for (let i = 0; i < 21; i++) expect((await run([])).code).toBe(0);
+    expect(history()).toHaveLength(1);
+    expect((await run(['--rollback'])).code).toBe(0);
+    expect(installs().at(-1)).toMatch(/@2\.1\.341$/);
   });
 
   it('refuses rollback with no history', async () => {

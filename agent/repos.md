@@ -35,4 +35,6 @@ is the person's user settings for every folder.
   a public view (transport, command, masked args and URL, env and header
   key names only) and `status`: `on`, `denied` (this folder), `denied-locked`
   (user, team or managed settings; can't be undone here),
-  `disabled-for-project`, `tools-hidden` or `plugin-off`.
+  `disabled-for-project`, `tools-hidden`, `plugin-off`, `pending-approval`
+  (a `.mcp.json` server not yet approved; Claude asks at start) or
+  `not-allowed` (outside `allowedMcpServers`; locked).
