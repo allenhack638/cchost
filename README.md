@@ -126,7 +126,7 @@ In Doctor, every issue with an automatic fix has its own **Fix** button with a p
 | `cchost remove <profile> [--force] [--yes]` | Delete a profile. Requires typing the profile name, or `--yes` (required without a terminal). `--force` required when private resources exist. |
 | `cchost ui [--port=N] [--no-open] [--session=8h]` | Open the local web view: see every profile and change sharing, profiles and doctor fixes with a preview first. See [Web view](#web-view). |
 | `cchost doctor [--fix [--force]] [--dry-run] [--verbose] [--json]` | Diagnose environment, settings, accounts, storage, MCP and platform issues; prints only problems and a summary (`--verbose`: every check). `--fix` applies safe auto-fixes; `--force` is required for destructive ones. |
-| `cchost update claude [--dry-run]` | Update Claude Code once for every profile. See [Updating Claude Code](#updating-claude-code). |
+| `cchost update claude [--version=X\|--rollback\|--pin=X\|--unpin] [--force] [--dry-run]` | Update Claude Code once for every profile, or move it to a version, back, or hold it there. See [Updating Claude Code](#updating-claude-code). |
 | `cchost help [command]` | Print usage. `cchost help sharing` is a task guide to linking, unlinking, and copying. |
 
 Every command that changes something takes `--dry-run` (preview, change nothing) and `--json` (machine-readable). Exit codes: 0 ok, 1 refused or failed, 2 bad usage.
@@ -328,6 +328,10 @@ So Claude Code started by cchost does not update itself (cchost sets `DISABLE_AU
 - After a command, cchost tells you when a newer Claude Code is out (the same daily check as the update notice above).
 - `cchost update claude` updates it once, holding a lock so two updates never overlap, and removes what an earlier interrupted update left behind.
 - `cchost doctor` spots an update that stopped halfway, and `cchost doctor --fix` repairs it.
+- `cchost update claude --version=2.1.341` (or `stable` / `latest`) installs an exact version after checking npm has it; going back needs `--force` or a yes at the terminal.
+- `cchost update claude --rollback` reinstalls the version before cchost's last change (history of 20 in `~/.claude-profiles/.claude-versions.json`; run it again to step further back).
+- `cchost update claude --pin=2.1.341` holds Claude Code there: a plain update installs that version and no newer, and the notice says "pinned at". `--unpin` removes it.
+- Homebrew and winget installs are left to their package manager; cchost prints the command to run.
 
 To let Claude Code update itself anyway, set `CCHOST_CLAUDE_AUTOUPDATE=1`. Plain `claude` started outside cchost still updates itself as usual.
 
