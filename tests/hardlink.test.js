@@ -57,6 +57,23 @@ describe('hard-linked shared files (Windows fallback)', () => {
     expect(paths.sameFile(pool('settings.json'), pool('missing.json'))).toBe(false);
   });
 
+  it('sameFile tells apart ids that are equal only as plain numbers', () => {
+    const ids = { a: 9007199254740992n, b: 9007199254740993n };
+    const real = fs.statSync;
+    fs.statSync = (f, opts) => {
+      const id = ids[path.basename(String(f))];
+      if (id === undefined) return real(f, opts);
+      const big = Boolean(opts && opts.bigint);
+      return { isFile: () => true, ino: big ? id : Number(id), dev: big ? 1n : 1 };
+    };
+    try {
+      expect(paths.sameFile('a', 'b')).toBe(false);
+      expect(paths.sameFile('a', 'a')).toBe(true);
+    } finally {
+      fs.statSync = real;
+    }
+  });
+
   it('the self-update fix writes through the link, so every profile sees it', async () => {
     hardLinked('settings.json', { theme: 'dark' });
     await actions.ACTIONS['autoupdate-off']({}, { dryRun: false });
@@ -64,13 +81,13 @@ describe('hard-linked shared files (Windows fallback)', () => {
     expect(JSON.parse(fs.readFileSync(prof('settings.json'), 'utf8'))).toEqual({ theme: 'dark', env: { DISABLE_AUTOUPDATER: '1' } });
   });
 
-  it('patchJson and restore keep the link', () => {
+  it('patchJson and restore keep the link', async () => {
     hardLinked('mcp.json', { mcpServers: {} });
     const tx = backup.begin('test');
     jsonfile.patchJson(tx.touch(prof('mcp.json')), (d) => { d.mcpServers.a = { command: 'x' }; });
     stillLinked('mcp.json');
     const id = tx.id || backup.list()[0].id;
-    backup.restore(id);
+    await backup.restore(id);
     stillLinked('mcp.json');
     expect(JSON.parse(fs.readFileSync(pool('mcp.json'), 'utf8'))).toEqual({ mcpServers: {} });
   });
