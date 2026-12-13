@@ -408,8 +408,8 @@ describe('cchost repos / repo', () => {
 
   it('repos prints a table with kind, profiles and overrides', async () => {
     expect(await cli.run(['repos'])).toBe(0);
-    expect(out).toMatch(/~\/code\/repo\s+repo\s+default, work/);
-    expect(out).toMatch(/~\/code\/wt\s+worktree/);
+    expect(out).toMatch(/~[\\/]code[\\/]repo\s+repo\s+default, work/);
+    expect(out).toMatch(/~[\\/]code[\\/]wt\s+worktree/);
     expect(out).toMatch(/home \(read-only\)/);
     expect(out).toMatch(/invalid/);
   });
