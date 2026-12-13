@@ -99,6 +99,20 @@ describe('liveSessions on macOS', () => {
     expect(res.map((s) => s.pid).sort()).toEqual([7, 8]);
   });
 
+  it('matches the default config dir when home is spelled through a link', async () => {
+    const link = path.join(fs.realpathSync(os.tmpdir()), `cc-sess-link-${process.pid}`);
+    fs.symlinkSync(home, link, 'junction');
+    os.homedir = () => link;
+    try {
+      const dir = path.join(link, '.claude');
+      session(dir, 7);
+      const res = await sessions.liveSessions({ configDir: dir, exec: fakeExec({ 7: { command: 'claude' } }), platform: 'darwin', alive: alive([7]) });
+      expect(res.map((s) => s.pid)).toEqual([7]);
+    } finally {
+      fs.rmSync(link, { force: true });
+    }
+  });
+
   it('reads a config dir that contains spaces', async () => {
     const dir = profileDir('my work');
     session(dir, 12);

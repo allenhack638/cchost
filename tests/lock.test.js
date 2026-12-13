@@ -121,6 +121,24 @@ describe('state lock', () => {
     expect(lock.withStateLock(() => 'ok', { wait: 50 })).toBe('ok');
   });
 
+  it('on Windows, a lock or guard being deleted by another process counts as busy, not an error', () => {
+    held('dead', 2 ** 22 + 7);
+    const real = Object.getOwnPropertyDescriptor(process, 'platform');
+    const write = fs.writeFileSync;
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    fs.writeFileSync = (f, ...rest) => {
+      if (/\.lock(\.guard-|$)/.test(String(f))) throw Object.assign(new Error('EPERM'), { code: 'EPERM' });
+      return write(f, ...rest);
+    };
+    try {
+      expect(() => lock.withStateLock(() => 'x', { wait: 50 })).toThrow(/Another cchost change/);
+    } finally {
+      fs.writeFileSync = write;
+      Object.defineProperty(process, 'platform', real);
+    }
+    expect(lock.withStateLock(() => 'ok', { wait: 50 })).toBe('ok');
+  });
+
   it('waiting for the lock never blocks the event loop', async () => {
     held('other');
     let ticks = 0;

@@ -45,10 +45,9 @@ function makeProfile(name, { claudeJson, sharedSettings = true } = {}) {
   const dir = profileDir(name);
   fs.mkdirSync(dir, { recursive: true });
   if (claudeJson) writeJson(path.join(dir, '.claude.json'), claudeJson, 0o600);
-  if (sharedSettings && !isWin) {
-    fs.mkdirSync(pool(), { recursive: true });
+  if (sharedSettings) {
     if (!fs.existsSync(path.join(pool(), 'settings.json'))) writeJson(path.join(pool(), 'settings.json'), {});
-    fs.symlinkSync(path.join(pool(), 'settings.json'), path.join(dir, 'settings.json'));
+    if (!isWin) fs.symlinkSync(path.join(pool(), 'settings.json'), path.join(dir, 'settings.json'));
   }
   return dir;
 }
@@ -345,6 +344,18 @@ describe('Accounts', () => {
     expect(c.fix.safe).toBe(true);
     await c.fix.apply(() => {});
     expect(fs.statSync(path.join(a, '.claude.json')).mode & 0o777).toBe(0o600);
+  });
+
+  it('skips the mode check on Windows, where every file reads as 666', () => {
+    const a = makeProfile('a', { claudeJson: acct('u1') });
+    fs.chmodSync(path.join(a, '.claude.json'), 0o644);
+    const real = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    try {
+      expect(doctor.checkAccounts('linux').some((x) => /readable by other users/.test(x.message))).toBe(false);
+    } finally {
+      Object.defineProperty(process, 'platform', real);
+    }
   });
 
   it('skips endpoint profiles for login checks', () => {
