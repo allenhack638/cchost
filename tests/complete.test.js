@@ -147,13 +147,27 @@ describe('__complete candidates', () => {
     fs.writeFileSync(path.join(home, 'proj', 'afile'), '');
     if (process.platform !== 'win32') fs.mkdirSync(path.join(home, 'proj', 'a $(touch q)'));
     const sep = '/';
-    expect(ask(`cchost repo ${home}${sep}proj${sep}`)).toEqual([`${home}${sep}proj${sep}alpha${sep}`].filter((c) => SAFE.test(c)));
+    expect(ask(`cchost repo ${home}${sep}proj${sep}`)).toEqual([`${home}${sep}proj${sep}alpha${sep}`]);
     expect(ask('cchost repo pr')).toEqual(['proj/']);
     expect(ask('cchost repo proj/.')).toEqual(['proj/.git/']);
     expect(ask('cchost repo proj/')).toEqual(['proj/alpha/']);
     expect(ask('cchost repo ~/pr', { cwd: os.tmpdir() })).toEqual(['~/proj/']);
     expect(ask('cchost mcp copy a b --project=proj/')).toEqual(['--project=proj/alpha/']);
     expect(ask('cchost repo nope/')).toEqual([]);
+  });
+
+  it.skipIf(process.platform !== 'win32')('offers folders for Windows paths with backslashes', () => {
+    fs.mkdirSync(path.join(home, 'proj', 'alpha'), { recursive: true });
+    expect(ask(`cchost repo ${home}\\proj\\`)).toEqual([`${home}\\proj\\alpha\\`]);
+    expect(ask('cchost repo proj\\')).toEqual(['proj\\alpha\\']);
+    expect(ask('cchost repo .\\pr')).toEqual(['.\\proj\\']);
+  });
+
+  it('treats a backslash as a folder separator only on Windows', () => {
+    fs.mkdirSync(path.join(home, 'proj', 'alpha'), { recursive: true });
+    const words = ['cchost', 'repo', 'proj\\'];
+    const req = { words, cword: 2, cur: words[2] };
+    expect(complete.candidates(req, { home, cwd: home, platform: 'linux' })).toEqual([]);
   });
 
   it('every candidate for every command is shell-safe', () => {

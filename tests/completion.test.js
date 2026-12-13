@@ -238,6 +238,20 @@ describe('completion install', () => {
     expect(fs.readdirSync(home)).toEqual([]);
   });
 
+  it('--json reports a refusal as JSON on stdout', async () => {
+    const r = await run('completion', 'install', 'powershell', '--json');
+    expect(r.code).toBe(1);
+    expect(JSON.parse(r.out)).toMatchObject({ ok: false, dryRun: false, shell: 'powershell', error: expect.stringMatching(/\$PROFILE/) });
+    const f = path.join(home, '.config', 'fish', 'completions', 'cchost.fish');
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, 'mine\n');
+    const r2 = await run('completion', 'install', 'fish', '--dry-run', '--json');
+    expect(r2.code).toBe(1);
+    expect(JSON.parse(r2.out)).toMatchObject({ ok: false, dryRun: true, error: expect.stringMatching(/not made by cchost/) });
+    await expect(run('completion', 'install', 'tcsh', '--json')).resolves.toMatchObject({ code: 2 });
+    expect(JSON.parse(out)).toMatchObject({ ok: false });
+  });
+
   it('powershell: prints the line for $PROFILE and writes nothing', async () => {
     await expect(run('completion', 'install', 'powershell')).rejects.toThrow(/\$PROFILE/);
     expect(fs.readdirSync(home)).toEqual([]);
