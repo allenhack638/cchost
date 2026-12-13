@@ -1,7 +1,7 @@
 # Folders, skills and plugins
 
 `cchost repos` lists every folder Claude Code has been used in, by any
-profile. `cchost repo` shows which skills and plugins Claude loads in one
+profile. `cchost repo` shows which skills, plugins and MCP servers Claude loads in one
 folder, and from which settings file each value comes. Both only read.
 
 ## See them
@@ -30,3 +30,11 @@ is the person's user settings for every folder.
   rules included. Tell the person; do not edit it yourself.
 - In a worktree or subfolder, `repo.main` is the main checkout (or git root);
   its `settings.local.json` applies there too and wins over the folder's own.
+- `mcp` lists each MCP server by `key` (plugin servers are
+  `plugin:<plugin>:<server>`), its `scope` (local, project, user, plugin),
+  a public view (transport, command, masked args and URL, env and header
+  key names only) and `status`: `on`, `denied` (this folder), `denied-locked`
+  (user, team or managed settings; can't be undone here),
+  `disabled-for-project`, `tools-hidden`, `plugin-off`, `pending-approval`
+  (a `.mcp.json` server not yet approved; Claude asks at start) or
+  `not-allowed` (outside `allowedMcpServers`; locked).

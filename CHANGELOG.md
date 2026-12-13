@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `cchost update claude --version=X.Y.Z|stable|latest` installs a chosen
+  Claude Code version (checked in the npm registry first; going back needs
+  `--force` or a yes; nothing below 2.1.140). `--rollback` reinstalls the
+  version before cchost's last change, stepping back one change per run.
+  `--pin=X` (2.1.140 or newer) holds Claude Code at a version (plain update stops there; the
+  update notice and doctor say "pinned at X"), `--unpin` removes it. Every
+  change is recorded in `~/.claude-profiles/.claude-versions.json` (0600, last
+  20) before it runs, and dropped again if the installer fails or nothing
+  changed. npm installs run `npm install -g ...@X`, the native
+  install runs `claude install X`; Homebrew and winget get the command to run.
+
 - `cchost repos` lists every folder Claude Code has been used in, by any
   profile: repo, worktree (under its main checkout), subfolder of a repo,
   folder, temp, missing or home (read-only), which profiles used it and when,
@@ -23,6 +34,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   temp and linked folders, worktrees whose main checkout is home, and
   files Claude already ignores, asks first when git tracks the file, can add a
   new file to `.git/info/exclude`, and backs it up (`cchost restore <id>`).
+- MCP servers per folder. `cchost repo` (and `--json`, `/api/repo`) lists
+  the user, local, `.mcp.json` and plugin servers Claude would load there,
+  each with a status: on, denied, denied-locked (by user, team or managed
+  settings), disabled for project, tools hidden (`permissions.deny`), plugin
+  off, waits for approval (a `.mcp.json` server not yet approved) or not
+  allowed (outside `allowedMcpServers`). Only the public view of each server is shown: no env or header
+  values, secret-looking args and URL parts masked. The Repos page has an MCP
+  tab, and `repo-set` takes `{kind: "mcp", key, value: "off"|"inherit"}`: it
+  adds or removes a `{serverName}` entry in `deniedMcpServers` of the folder's
+  `settings.local.json`, so the server never starts there, for every profile.
+  Other entries (`serverUrl`, `serverCommand`) are kept.
 - A Repos page in the web view: search and filter folders (overrides, running
   now, used by a profile, missing), then set each skill and plugin for the
   folder next to the user and team values and the one Claude uses. Edits stay

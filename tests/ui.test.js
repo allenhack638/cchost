@@ -84,6 +84,8 @@ describe('cchost ui server', () => {
     expect(page).toContain("api('/api/repos')");
     expect(page).toContain('/api/repo?');
     expect(page).toContain("action: 'repo-set'");
+    expect(page).toContain("tab('mcp', 'MCP', d.mcp.length)");
+    expect(page).toContain("kind === 'mcp' ? ['inherit', 'off']");
   });
 
   it('issues an HttpOnly, SameSite=Strict session cookie on sign-in', async () => {
@@ -480,5 +482,38 @@ describe('randomPassword', () => {
     const pw = uiServer.randomPassword();
     expect(pw).toMatch(/^[a-zA-Z2-9]{4}(-[a-zA-Z2-9]{4}){3}$/);
     expect(pw).not.toMatch(/[01lIoO]/);
+  });
+});
+
+// The Repos page's pending-edit logic, run on its own from page.html.
+describe('Repos page pending edits', () => {
+  const html = fs.readFileSync(new URL('../lib/ui/page.html', import.meta.url), 'utf8');
+  const src = html.slice(html.indexOf('  function prunePending('), html.indexOf('  function setPending('));
+  const MCP_TEXT = { on: 'on', denied: 'off', 'plugin-off': 'off (plugin off)', 'tools-hidden': 'on, tools hidden' };
+  const rowKey = (kind, row) => (kind === 'plugin' ? row.id : row.key);
+  const load = (detail) => {
+    const repoUi = { id: 'r1', detail };
+    const pendingBy = new Map();
+    // eslint-disable-next-line no-new-func
+    const f = new Function('repoUi', 'pendingBy', 'MCP_TEXT', 'rowKey', `${src}\nreturn { prunePending, after, rowPending, pending, pkey };`);
+    return f(repoUi, pendingBy, MCP_TEXT, rowKey);
+  };
+  const plugin = { id: 'p@m', installed: true, locked: false, values: { user: false }, effective: false, source: 'user' };
+  const server = { key: 'plugin:p:srv', plugin: 'p@m', locked: false, values: {}, status: 'plugin-off', effective: 'off', ifInherit: 'plugin-off', ifPluginOn: 'tools-hidden' };
+  const detail = { skills: [], plugins: [plugin], mcp: [server] };
+
+  it('keeps an unsaved MCP edit when the folder is reloaded', () => {
+    const ui = load(detail);
+    ui.pending().set(ui.pkey('mcp', server.key), { kind: 'mcp', key: server.key, value: 'off' });
+    ui.prunePending(ui.pending(), detail);
+    expect(ui.pending().size).toBe(1);
+  });
+
+  it('a plugin server follows its plugin\'s pending change, keeping its own block', () => {
+    const ui = load(detail);
+    expect(ui.after('mcp', server).v).toBe('off (plugin off)');
+    ui.pending().set(ui.pkey('plugin', plugin.id), { kind: 'plugin', key: plugin.id, value: true });
+    expect(ui.after('mcp', server).v).toBe('on, tools hidden');
+    expect(ui.rowPending('mcp', server)).toBe(true);
   });
 });

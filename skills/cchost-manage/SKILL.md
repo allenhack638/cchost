@@ -14,7 +14,7 @@ description: Manage cchost profiles for Claude Code. Use when the person wants t
    - `backups`: undo a change
    - `pins`: make a folder always open under one profile
    - `find`: search past conversations and resume one
-   - `repos`: folders Claude has used, and the skills and plugins in each
+   - `repos`: folders Claude has used, and the skills, plugins and MCP servers in each
    - `cchost agent` alone lists every topic.
 
 Rules that always apply:

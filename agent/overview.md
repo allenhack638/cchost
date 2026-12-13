@@ -41,6 +41,6 @@ Run `cchost agent <topic>`:
 | `backups` | Undoing a change cchost made |
 | `pins` | Make a folder always open under one profile (`cchost go`) |
 | `find` | Search past conversations across accounts, and resume one |
-| `repos` | Which skills and plugins load in each folder, and from where |
+| `repos` | Which skills, plugins and MCP servers load in each folder, and from where |
 
 `cchost help <command>` gives the full flags of any command.
