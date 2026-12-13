@@ -47,7 +47,9 @@ function makeProfile(name, { claudeJson, sharedSettings = true } = {}) {
   if (claudeJson) writeJson(path.join(dir, '.claude.json'), claudeJson, 0o600);
   if (sharedSettings) {
     if (!fs.existsSync(path.join(pool(), 'settings.json'))) writeJson(path.join(pool(), 'settings.json'), {});
-    if (!isWin) fs.symlinkSync(path.join(pool(), 'settings.json'), path.join(dir, 'settings.json'));
+    // Windows shares by hard link (no symlinks without Developer Mode).
+    if (isWin) fs.linkSync(path.join(pool(), 'settings.json'), path.join(dir, 'settings.json'));
+    else fs.symlinkSync(path.join(pool(), 'settings.json'), path.join(dir, 'settings.json'));
   }
   return dir;
 }
