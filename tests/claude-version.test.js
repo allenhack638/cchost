@@ -273,6 +273,30 @@ describe.skipIf(isWin)('cchost update claude --version / --rollback / --pin', ()
     expect(installs().at(-1)).toMatch(/@2\.1\.341$/);
   });
 
+  it('a second update while the first is still choosing its version is refused', async () => {
+    npmInstalled('2.1.341');
+    let second;
+    const res = await install.update({
+      write: () => {}, version: '2.1.350', live: async () => [],
+      view: async () => {
+        second = await install.update({ write: () => {}, version: '2.1.400', live: async () => [], view: async () => '2.1.400' }).catch((e) => e);
+        return '2.1.350';
+      },
+    });
+    expect(second.message).toMatch(/Another Claude Code update is running/);
+    expect(res.after).toBe('2.1.350');
+    expect(installs()).toHaveLength(1);
+  });
+
+  it('a failed update with a full history keeps all 20 real changes', async () => {
+    npmInstalled('2.1.341');
+    const old = Array.from({ length: 20 }, (_, i) => ({ from: '2.1.300', to: '2.1.341', at: new Date(i).toISOString(), method: 'npm' }));
+    fs.writeFileSync(historyFile(), JSON.stringify({ history: old }));
+    process.env.FAKE_FAIL = '1';
+    expect((await run(['--version=2.1.350'])).code).toBe(1);
+    expect(history()).toEqual(old);
+  });
+
   it('refuses rollback with no history', async () => {
     npmInstalled('2.1.341');
     const r = await run(['--rollback']);
@@ -339,6 +363,9 @@ describe.skipIf(isWin)('cchost update claude --version / --rollback / --pin', ()
     expect((await run(['--pin=latest'])).code).toBe(2);
     expect((await run(['--pin=1.0.0;id'])).code).toBe(2);
     expect((await run(['--pin=2.1.999'])).code).toBe(1);
+    const old = await run(['--pin=2.1.100']);
+    expect(old.code).toBe(1);
+    expect(old.err).toMatch(/older than 2\.1\.140/);
     expect(profiles.readRegistry().claudePin).toBeUndefined();
   });
 

@@ -526,6 +526,8 @@ describe('mcp', () => {
     expect(st('hidden')).toEqual(['tools-hidden', 'on', false]);
     expect(st('projsrv')).toEqual(['on', 'on', false]);
     expect(st('plugin:rplug:plugsrv')).toEqual(['plugin-off', 'off', false]);
+    expect(row(eff, 'plugin:rplug:plugsrv').ifPluginOn).toBe('on');
+    expect(row(eff, 'db').ifPluginOn).toBeUndefined();
   });
 
   it('a deny entry with more than one of serverName, serverUrl, serverCommand counts for nothing, as in Claude', () => {
@@ -608,6 +610,12 @@ describe('mcp', () => {
     expect(row(repos.effective(L.repo, 'default'), 'mgd').status).toBe('on');
     write(process.env.CCHOST_MANAGED_SETTINGS, { allowedMcpServers: [], allowManagedMcpServersOnly: true });
     expect(row(repos.effective(L.repo, 'default'), 'mgd').status).toBe('not-allowed');
+  });
+
+  it('a server denied here and outside allowedMcpServers stays off once the deny is removed', () => {
+    write(process.env.CCHOST_MANAGED_SETTINGS, { allowedMcpServers: [{ serverName: 'db' }] });
+    write(path.join(L.repo, '.claude', 'settings.local.json'), { deniedMcpServers: [{ serverName: 'mgd' }] });
+    expect(row(repos.effective(L.repo, 'default'), 'mgd')).toMatchObject({ status: 'denied', locked: false, ifInherit: 'not-allowed' });
   });
 
   it('a .mcp.json server waits for approval until enabled', () => {

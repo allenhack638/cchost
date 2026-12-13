@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   Claude Code version (checked in the npm registry first; going back needs
   `--force` or a yes; nothing below 2.1.140). `--rollback` reinstalls the
   version before cchost's last change, stepping back one change per run.
-  `--pin=X` holds Claude Code at a version (plain update stops there; the
+  `--pin=X` (2.1.140 or newer) holds Claude Code at a version (plain update stops there; the
   update notice and doctor say "pinned at X"), `--unpin` removes it. Every
   change is recorded in `~/.claude-profiles/.claude-versions.json` (0600, last
   20) before it runs, and dropped again if the installer fails or nothing

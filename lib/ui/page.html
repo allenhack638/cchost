@@ -1007,18 +1007,21 @@ details.check-group[open]::details-content, details.entry[open]::details-content
       repoUi.profile = d.profile;
       repoUi.tracked[d.repo.mainId] = Boolean(d.git && d.git.tracked);
       const pend = pendingBy.get(id);
-      if (pend) {
-        for (const [k, c] of pend) {
-          const row = c.kind === 'skill' ? d.skills.find((s) => s.key === c.key && s.scope !== 'plugin') : d.plugins.find((p) => p.id === c.key);
-          if (!row || row.locked) pend.delete(k);
-        }
-      }
+      if (pend) prunePending(pend, d);
     } catch (err) {
       if (seq !== repoSeq) return;
       repoUi.error = err.message;
     }
     repoUi.loading = false;
     if (view === 'repos') renderKeep();
+  }
+  // Edits whose row is gone or now locked are dropped.
+  function prunePending(pend, d) {
+    for (const [k, c] of pend) {
+      const row = c.kind === 'skill' ? d.skills.find((s) => s.key === c.key && s.scope !== 'plugin')
+        : c.kind === 'mcp' ? d.mcp.find((s) => s.key === c.key) : d.plugins.find((p) => p.id === c.key);
+      if (!row || row.locked) pend.delete(k);
+    }
   }
   const pending = () => {
     if (!pendingBy.has(repoUi.id)) pendingBy.set(repoUi.id, new Map());
@@ -1043,7 +1046,10 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     }
     if (row.locked) return { v: row.effective, src: row.source };
     if (kind === 'mcp') {
-      const st = localOf(kind, row) === 'off' ? 'denied' : row.ifInherit;
+      // A plugin's server follows its plugin, pending change included.
+      const p = row.plugin && pluginOf(row);
+      const inherit = p ? (after('plugin', p).v ? row.ifPluginOn : 'plugin-off') : row.ifInherit;
+      const st = localOf(kind, row) === 'off' ? 'denied' : inherit;
       return { v: MCP_TEXT[st], src: st === 'denied' ? 'local' : null };
     }
     const val = (v) => (kind !== 'plugin' ? v : !row.installed ? null : Array.isArray(v) || v);
@@ -1052,10 +1058,12 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     for (const lv of ['own', 'project', 'user']) if (row.values[lv] !== undefined) return { v: val(row.values[lv]), src: lv };
     return { v: kind === 'plugin' ? (row.installed ? false : null) : 'on', src: 'default' };
   }
-  // A skill row shows "after apply" when it or (for a plugin skill) its plugin has a pending change.
+  // A row shows "after apply" when it or (for a plugin skill or server) its plugin has a pending change.
   function rowPending(kind, row) {
-    if (kind === 'skill' && row.scope === 'plugin') { const p = pluginOf(row); return Boolean(p && !p.locked && pending().has(pkey('plugin', p.id))); }
-    return !row.locked && pending().has(pkey(kind, rowKey(kind, row)));
+    const p = (kind === 'skill' && row.scope === 'plugin') || (kind === 'mcp' && row.plugin) ? pluginOf(row) : null;
+    const viaPlugin = Boolean(p && !p.locked && pending().has(pkey('plugin', p.id)));
+    if (kind === 'skill' && row.scope === 'plugin') return viaPlugin;
+    return !row.locked && (viaPlugin || pending().has(pkey(kind, rowKey(kind, row))));
   }
   function setPending(kind, key, value, row) {
     const orig = row.values.local === undefined ? 'inherit' : row.values.local;
