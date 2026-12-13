@@ -36,7 +36,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `cchost doctor` warns when a folder renamed by `cchost rename` appears
   again (something started Claude with the old path).
 - `cchost restore` puts back stored logins from a `login move|swap` backup
-  (refused while Claude runs on that profile).
+  (refused while Claude runs on that profile, Keychain or
+  `.credentials.json`). It asks for a typed confirmation (`restore --yes` for
+  agents) and is applied only from a terminal; the web view previews it.
+  Every login is checked to fit before any is written, and a failure half-way
+  undoes the steps already done (or names the backup that does).
 
 - `cchost update claude --version=X.Y.Z|stable|latest` installs a chosen
   Claude Code version (checked in the npm registry first; going back needs
@@ -106,6 +110,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- On macOS cchost runs `/usr/bin/security`, never a `security` found on
+  PATH, since it now hands it stored logins.
 - `cchost --help` is shorter and lists every command from one table; the
   note on the `cc` alias and the C compiler moved to `cchost help cc`.
 - The npm package no longer ships `CHANGELOG.md`.

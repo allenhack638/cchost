@@ -14,7 +14,7 @@ import actions from '../lib/actions.js';
 const isWin = process.platform === 'win32';
 const FAKE = path.join(__dirname, 'helpers', 'fake-security.cjs');
 const TOKEN = 'sk-ant-ort01-RRRRsecretRRRR';
-const ENV_KEYS = ['PATH', 'CCHOST_KEYCHAIN', 'FAKE_SEC_STORE', 'FAKE_SEC_LOG', 'FAKE_SEC_FAULTS', 'CLAUDE_CONFIG_DIR'];
+const ENV_KEYS = ['PATH', 'CCHOST_KEYCHAIN', 'FAKE_SEC_STORE', 'FAKE_SEC_LOG', 'FAKE_SEC_FAULTS', 'CCHOST_SECURITY_BIN', 'CLAUDE_CONFIG_DIR'];
 
 let home;
 let realHomedir;
@@ -31,7 +31,7 @@ beforeEach(() => {
   const bin = path.join(home, 'bin');
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'security'), `#!/bin/sh\nexec "${process.execPath}" "${FAKE}" "$@"\n`, { mode: 0o755 });
-  process.env.PATH = `${bin}${path.delimiter}${process.env.PATH}`;
+  process.env.CCHOST_SECURITY_BIN = path.join(bin, 'security');
   process.env.CCHOST_KEYCHAIN = path.join(home, 't.keychain-db');
   process.env.FAKE_SEC_STORE = path.join(home, 'keychain.json');
   process.env.FAKE_SEC_LOG = path.join(home, 'security.log');
@@ -206,6 +206,30 @@ describe.skipIf(isWin)('rename (Keychain)', () => {
     await expect(rename.apply('work', 'client', mac)).rejects.toThrow(/Nothing was changed/);
     expect(snapshot()).toEqual(before);
     expect(readJson(path.join(dirOf('work'), '.cchost-index', 's1.json')).accounts).toEqual({ work: 5 });
+  });
+
+  it('puts the old item back when its delete went through but reported a failure', async () => {
+    setup();
+    const before = snapshot();
+    faults({ deleteThenFail: [svc('work')] });
+    await expect(rename.apply('work', 'client', mac)).rejects.toThrow(/Nothing was changed/);
+    expect(snapshot()).toEqual(before);
+  });
+
+  it('a .credentials.json without a Keychain item just moves with the folder', async () => {
+    setup();
+    putItems({});
+    write(path.join(dirOf('work'), '.credentials.json'), loginJson);
+    await rename.apply('work', 'client', mac);
+    expect(readJson(path.join(dirOf('client'), '.credentials.json'))).toEqual(JSON.parse(loginJson));
+    expect(argvLog()).not.toMatch(/-i|delete-generic-password/);
+  });
+
+  it('refuses a profile with both a Keychain login and a .credentials.json', async () => {
+    setup();
+    write(path.join(dirOf('work'), '.credentials.json'), loginJson);
+    await expect(rename.apply('work', 'client', mac)).rejects.toThrow(/credentials.json file as well as the Keychain/);
+    expect(fs.existsSync(dirOf('work'))).toBe(true);
   });
 
   it('changes nothing when the new item cannot be written', async () => {

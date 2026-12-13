@@ -3,7 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll } from 'vitest';
 
-// No test may reach the real Keychain: a fake `security` goes first on PATH.
+// No test may reach the real Keychain: lib/keychain.js runs the fake
+// `security` named by CCHOST_SECURITY_BIN (it never looks on PATH, but the
+// fake goes first there too).
 // It knows the services listed in $CCHOST_TEST_KEYCHAIN (one per line) and
 // logs every call to $CCHOST_TEST_KEYCHAIN_LOG.
 if (process.platform !== 'win32') {
@@ -23,6 +25,7 @@ echo 'security: The specified item could not be found in the keychain.' >&2
 exit 44
 `, { mode: 0o755 });
   process.env.PATH = `${dir}${path.delimiter}${process.env.PATH || ''}`;
+  process.env.CCHOST_SECURITY_BIN = path.join(dir, 'security');
   afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 }
 

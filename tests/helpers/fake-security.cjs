@@ -10,6 +10,7 @@
 //   refresh: { after: svc, change: svc2 }  after the first write to svc,
 //                                     svc2's secret gets "-refreshed" added
 //   keep: [service...]                writes to these exit 0 but store nothing
+//   deleteThenFail: [service...]      deletes of these happen, then exit 1
 
 const fs = require('fs');
 
@@ -83,6 +84,10 @@ function command(args) {
     if (!data[o['-s']]) return 44;
     delete data[o['-s']];
     save(data);
+    if ((faults.deleteThenFail || []).includes(o['-s'])) {
+      process.stderr.write('security: delete interrupted\n');
+      return 1;
+    }
     return 0;
   }
   if (cmd === 'dump-keychain') {

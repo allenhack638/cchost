@@ -115,7 +115,7 @@ In Doctor, every issue with an automatic fix has its own **Fix** button with a p
 | `cchost login move <from> <to> [--force]` / `cchost login swap <a> <b>` | Move a Claude login (and its account details) to another profile, or swap two. Copies, verifies, then deletes, rolling back if anything fails; backed up first. See [Moving a login](#moving-a-login). |
 | `cchost token <profile>` | Set a custom endpoint's token with hidden input (`--stdin` for scripts). |
 | `cchost repos` / `cchost repo <path> [--profile=<name>]` | Every folder Claude has used, and which skills, plugins and MCP servers load in each. See [Folders, skills and plugins](#folders-skills-and-plugins). |
-| `cchost backups` / `cchost restore <id> [--dry-run]` | List and undo cchost's changes to config files. |
+| `cchost backups` / `cchost restore <id> [--dry-run] [--yes]` | List and undo cchost's changes to config files. |
 | `cchost agent [topic]` / `cchost skill install` | Guides and skills for AI agents. See [Set up with your AI agent](#set-up-with-your-ai-agent). |
 | `cchost use <profile> [...args]` | Launch Claude under that profile. Extra args are forwarded to `claude`. |
 | `cchost go [...args]` | Launch Claude under the profile pinned to the current folder. See [Pinned folders](#pinned-folders). |
@@ -334,8 +334,10 @@ a `<to>` that already has a login unless `--force`.
   data in `.claude.json` is cleared so Claude fetches it again.
 - Everything is backed up first; `cchost restore <id>` undoes it. The backup
   holds the logins (readable by you only) and is deleted after 7 days.
+  Restoring it asks for a typed confirmation (`--yes` for agents), is refused
+  while Claude runs on either profile, and is done in a terminal.
 
-The web view previews a move or swap but does not apply it.
+The web view previews a move or swap, or a restore of its backup, but does not apply it.
 
 If you need guaranteed account separation on macOS, **custom-endpoint profiles**
 (each has its own token in `.cc-env.json`) or separate macOS user accounts are
