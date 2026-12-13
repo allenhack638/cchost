@@ -262,6 +262,19 @@ describe('secrets never leave cchost', () => {
     });
   }
 
+  it('tab completion offers no secrets', async () => {
+    const complete = (await import('../lib/cli/complete.js')).default;
+    const got = [];
+    for (const c of commands.COMMANDS) {
+      for (const line of [`cchost ${c.name} `, `cchost ${c.name} --`, `cchost ${c.name} --profile=`, ...Object.keys(c.subs || {}).map((s) => `cchost ${c.name} ${s} `)]) {
+        const words = line.split(' ');
+        got.push(...complete.candidates({ words, cword: words.length - 1, cur: words[words.length - 1] }, { home, cwd: home }));
+      }
+    }
+    expect(got).toContain('work');
+    expect(got.join('\n')).not.toContain('SENTINEL');
+  });
+
   it('the web view state and MCP data carry no secrets', async () => {
     const actions = (await import('../lib/actions.js')).default;
     const mcp = (await import('../lib/mcp.js')).default;
