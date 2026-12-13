@@ -18,6 +18,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `cchost --help` is shorter and lists every command from one table; the
   note on the `cc` alias and the C compiler moved to `cchost help cc`.
 - The npm package no longer ships `CHANGELOG.md`.
+- Changes made from the CLI and the web view take one shared lock, and the
+  web view applies one change at a time.
+- Backups record what kind of thing each entry is and its file mode. Restore
+  puts the mode back and refuses links, removed profile folders and unknown
+  entries before changing anything. Backups holding a secret are deleted
+  after 7 days.
+
+### Fixed
+
+- `~/.cchost-backups` was readable by other users; it is now 0700, including
+  existing folders.
+- The web view answered every failed apply with HTTP 200. A preview that is
+  out of date now gets 409 ("changed on disk, preview again") and keeps your
+  pending change; other failures get their own error status.
+- Two backups made in the same millisecond could share an id.
 
 ## [0.8.5] - 2026-11-22
 
