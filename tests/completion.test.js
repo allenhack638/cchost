@@ -219,7 +219,8 @@ describe('completion install', () => {
     const zf2 = path.join(home, '.zfunc2');
     for (const d of [ro, zf, zf2]) fs.mkdirSync(d);
     fs.chmodSync(ro, 0o555);
-    process.env.FPATH = [path.join(os.tmpdir(), 'not-home-zsh'), path.join(home, 'missing'), ro, zf, zf2].join(':');
+    // Windows has no read-only folders by mode.
+    process.env.FPATH = [path.join(os.tmpdir(), 'not-home-zsh'), path.join(home, 'missing'), ...(WIN ? [] : [ro]), zf, zf2].join(path.delimiter);
     try {
       const r = await run('completion', 'install', 'zsh', '--json');
       const data = JSON.parse(r.out);
