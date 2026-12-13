@@ -121,6 +121,27 @@ describe('state lock', () => {
     expect(lock.withStateLock(() => 'ok', { wait: 50 })).toBe('ok');
   });
 
+  it('a transient read error while releasing still removes our own lock', () => {
+    const read = fs.readFileSync;
+    const lstat = fs.lstatSync;
+    let fail = false;
+    const flaky = (real) => (f, ...rest) => {
+      if (fail && String(f) === lock.stateLockFile()) { fail = false; throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }); }
+      return real(f, ...rest);
+    };
+    try {
+      for (const which of ['read', 'lstat']) {
+        fs.readFileSync = which === 'read' ? flaky(read) : read;
+        fs.lstatSync = which === 'lstat' ? flaky(lstat) : lstat;
+        expect(lock.withStateLock(() => { fail = true; return 'ok'; })).toBe('ok');
+        expect(fs.existsSync(lock.stateLockFile())).toBe(false);
+      }
+    } finally {
+      fs.readFileSync = read;
+      fs.lstatSync = lstat;
+    }
+  });
+
   it('on Windows, a lock or guard being deleted by another process counts as busy, not an error', () => {
     held('dead', 2 ** 22 + 7);
     const real = Object.getOwnPropertyDescriptor(process, 'platform');

@@ -1,6 +1,6 @@
 ---
 name: cchost-manage
-description: Manage cchost profiles for Claude Code. Use when the person wants to add, rename, remove or log in to a profile, move a login to another profile, share or unshare history, skills, settings or CLAUDE.md between profiles, copy or share MCP servers between profiles, fix a profile or cchost that isn't working, update cchost, undo a change cchost made, pin a folder to an account, find and resume a past conversation, or see which skills and plugins load in a folder.
+description: Manage cchost profiles for Claude Code. Use when the person wants to add, rename, remove or log in to a profile, move a login to another profile, share or unshare history, skills, settings or CLAUDE.md between profiles, copy or share MCP servers between profiles, fix a profile or cchost that isn't working, update cchost, undo a change cchost made, pin a folder to an account, find and resume a past conversation, set up tab completion, or see which skills and plugins load in a folder.
 ---
 
 # Manage cchost
@@ -17,6 +17,8 @@ description: Manage cchost profiles for Claude Code. Use when the person wants t
    - `find`: search past conversations and resume one
    - `repos`: folders Claude has used, and the skills, plugins and MCP servers in each
    - `cchost agent` alone lists every topic.
+3. Tab completion: `cchost completion` prints how to set it up; ask before
+   `cchost completion install`.
 
 Rules that always apply:
 

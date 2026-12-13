@@ -81,6 +81,10 @@ cchost doctor --json
 cchost skill install --dry-run --json      # offer, then apply
 ```
 
+Offer tab completion too: `cchost completion` prints how; installing with
+`cchost completion install --dry-run --json` then without `--dry-run` writes
+one file and edits no startup file. Ask first.
+
 Summarise: the profiles, how to start each (`cchost use <profile>`, or plain
 `claude` for the existing account), what is shared, and that `cchost ui`
 opens a web view of all of this.

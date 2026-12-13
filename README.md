@@ -129,6 +129,7 @@ In Doctor, every issue with an automatic fix has its own **Fix** button with a p
 | `cchost ui [--port=N] [--no-open] [--session=8h]` | Open the local web view: see every profile and change sharing, profiles and doctor fixes with a preview first. See [Web view](#web-view). |
 | `cchost doctor [--fix [--force]] [--dry-run] [--verbose] [--json]` | Diagnose environment, settings, accounts, storage, MCP and platform issues; prints only problems and a summary (`--verbose`: every check). `--fix` applies safe auto-fixes; `--force` is required for destructive ones. |
 | `cchost update claude [--version=X\|--rollback\|--pin=X\|--unpin] [--force] [--dry-run]` | Update Claude Code once for every profile, or move it to a version, back, or hold it there. See [Updating Claude Code](#updating-claude-code). |
+| `cchost completion zsh\|bash\|fish\|powershell` / `cchost completion install [shell]` | Tab completion for `cchost` (never `cc`). See [Tab completion](#tab-completion). |
 | `cchost help [command]` | Print usage. `cchost help sharing` is a task guide to linking, unlinking, and copying. |
 
 Every command that changes something takes `--dry-run` (preview, change nothing) and `--json` (machine-readable). Exit codes: 0 ok, 1 refused or failed, 2 bad usage.
@@ -143,6 +144,15 @@ work      true      w************.com      7/7     subscription
 ```
 
 The `Shared` column counts how many of the 7 shareable resources are linked into `~/.claude/`. `7/7` is the default; lower numbers mean one or more resources have been `cchost unlink`ed and now hold private content.
+
+### Tab completion
+
+`cchost completion` prints how to set it up for your shell. TAB then completes commands, flags, flag values, profile names, backup ids and folders.
+
+- zsh, bash, fish: `cchost completion install` writes a small script into a folder your shell loads by itself (zsh: the first writable `fpath` folder under your home; bash: `~/.local/share/bash-completion/completions`, needs bash-completion; fish: `~/.config/fish/completions`). It never edits `~/.zshrc`, `~/.bashrc` or any startup file; when one needs a line it prints it for you.
+- PowerShell: add `cchost completion powershell | Out-String | Invoke-Expression` to `$PROFILE`.
+
+The script only calls `cchost __complete`, so it never needs updating. Only `cchost` gets completion; `cc` keeps your C compiler's. Profile names with characters other than letters, digits and `. _ @ + -` are not offered.
 
 ## Sharing model
 

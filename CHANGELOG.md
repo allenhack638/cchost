@@ -41,6 +41,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   agents) and is applied only from a terminal; the web view previews it.
   Every login is checked to fit before any is written, and a failure half-way
   undoes the steps already done (or names the backup that does).
+- Tab completion: `cchost completion zsh|bash|fish|powershell` prints a small
+  static script; the candidates (commands, subcommands, flags, flag values,
+  profile names, backup ids for `restore`, folders for `repo` and
+  `--project`) come from `cchost __complete`, which runs before anything else,
+  reads only folder listings and the registry, writes nothing and prints
+  nothing on stderr. Only `cchost` is registered, never `cc`. The scripts
+  never eval or `compgen -W` what cchost prints, and only profile names made of
+  letters, digits and `. _ @ + -` are offered, so a profile folder named like
+  `$(cmd)` can't run anything on TAB. `cchost completion install [shell]`
+  writes the script into a folder the shell loads by itself (zsh fpath folder
+  under your home, bash-completion's user folder, fish's completions folder),
+  only replaces its own file, and never edits an rc file.
 
 - `cchost update claude --version=X.Y.Z|stable|latest` installs a chosen
   Claude Code version (checked in the npm registry first; going back needs
