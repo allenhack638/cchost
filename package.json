@@ -1,6 +1,6 @@
 {
   "name": "cchost",
-  "version": "0.8.5",
+  "version": "0.10.0",
   "description": "Multi-account profile manager for Claude Code: shared skills/agents/projects, custom endpoints",
   "keywords": [
     "claude",
