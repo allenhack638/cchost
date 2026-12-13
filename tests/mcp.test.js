@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { createRequire } from 'node:module';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import share from '../lib/share.js';
 import profiles from '../lib/profiles.js';
 import mcp from '../lib/mcp.js';
@@ -31,6 +32,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   os.homedir = realHomedir;
   fs.rmSync(home, { recursive: true, force: true });
 });
@@ -163,6 +165,40 @@ describe('pool sync', () => {
     expect(read(cj('b')).mcpServers.db.env.K).toBe(SECRET);
     if (process.platform !== 'win32') expect(fs.statSync(pool()).mode & 0o777).toBe(0o600);
     expect(mcp.poolExposed()).toBe(false);
+  });
+
+  it('marks backups of MCP files as secret so they expire', () => {
+    mcp.sync({}, { dryRun: false });
+    makeProfile('src', { shareMcp: false });
+    write(cj('src'), { mcpServers: { db: { command: 'db', env: { K: SECRET } } } });
+    mcp.copy({ from: 'src', to: ['a'] }, { dryRun: false });
+    const all = backup.list();
+    expect(all.length).toBeGreaterThan(0);
+    for (const b of all) expect(b.secret, b.op).toBe(true);
+  });
+
+  it('re-plans on the content it writes when the profile changed after planning', () => {
+    mcp.sync({}, { dryRun: false });
+    write(pool(), { mcpServers: { plate: { command: 'npx', args: ['plate', 'v2'] } } });
+    // The profile's own edit lands between planning (update) and the write.
+    // Node's own require, so the spy hits the instance mcp.js uses.
+    const nodeBackup = createRequire(import.meta.url)('../lib/backup.js');
+    const real = nodeBackup.readJson;
+    let raced = false;
+    vi.spyOn(nodeBackup, 'readJson').mockImplementation((file, opts) => {
+      const data = real(file, opts);
+      if (!raced && file === cj('a')) {
+        raced = true;
+        const now = read(cj('a'));
+        now.mcpServers.plate = { command: 'edited-here' };
+        write(cj('a'), now);
+      }
+      return data;
+    });
+    const lines = mcp.sync({ profiles: ['a'] }, { dryRun: false });
+    expect(raced).toBe(true);
+    expect(read(cj('a')).mcpServers.plate).toEqual({ command: 'edited-here' });
+    expect(lines.find((l) => l.label === 'plate')).toMatchObject({ kind: 'warn' });
   });
 
   it('a profile that keeps its own mcp.json is reported, not written', () => {
