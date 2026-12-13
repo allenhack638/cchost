@@ -191,6 +191,18 @@ describe('Claude self-update check and autoupdate-off', () => {
     expect(actions.ACTIONS['autoupdate-off']({}, { dryRun: true }).every((l) => l.kind === 'same')).toBe(true);
   });
 
+  it('records settings.json in the preview so a changed file makes apply stale', async () => {
+    makeProfile('a');
+    const { createRequire } = await import('node:module');
+    const jsonfile = createRequire(import.meta.url)('../lib/jsonfile.js');
+    const file = path.join(pool(), 'settings.json');
+    const { expect: seen } = await jsonfile.recordReads(() => actions.ACTIONS['autoupdate-off']({}, { dryRun: true }));
+    const key = Object.keys(seen).find((k) => k.endsWith(path.join('.claude', 'settings.json')));
+    expect(key).toBeTruthy();
+    writeJson(file, { theme: 'dark' });
+    expect(() => jsonfile.checkExpect(seen)).toThrow(/changed since the preview/);
+  });
+
   it('is offered by doctor --fix and in the UI fix list', async () => {
     makeProfile('a');
     const ui = actions.doctorChecks().find((c) => c.name === 'Claude self-update');
