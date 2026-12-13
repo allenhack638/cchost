@@ -103,6 +103,7 @@ In Doctor, every issue with an automatic fix has its own **Fix** button with a p
 | `cchost status [--json]` | Everything at a glance: versions, accounts, logins, MCP servers, issues, and suggested next steps. |
 | `cchost mcp list\|copy\|remove\|sync` | MCP servers across profiles. See [MCP servers](#mcp-servers). |
 | `cchost token <profile>` | Set a custom endpoint's token with hidden input (`--stdin` for scripts). |
+| `cchost repos` / `cchost repo <path> [--profile=<name>]` | Every folder Claude has used, and which skills and plugins load in each. See [Folders, skills and plugins](#folders-skills-and-plugins). |
 | `cchost backups` / `cchost restore <id> [--dry-run]` | List and undo cchost's changes to config files. |
 | `cchost agent [topic]` / `cchost skill install` | Guides and skills for AI agents. See [Set up with your AI agent](#set-up-with-your-ai-agent). |
 | `cchost use <profile> [...args]` | Launch Claude under that profile. Extra args are forwarded to `claude`. |
@@ -189,6 +190,16 @@ A server that already exists with the same config is skipped; a different server
 ### Backups
 
 Before cchost changes a JSON config file (`.claude.json`, `mcp.json`, …) it saves a copy to `~/.cchost-backups/<id>/` (the newest 30 are kept, readable by you only). `cchost backups` lists them and `cchost restore <id>` puts the files back; the files as they were just before are backed up too, so a restore can be undone.
+
+## Folders, skills and plugins
+
+```bash
+cchost repos                        # every folder Claude has used, by any profile
+cchost repo ~/code/api              # its skills and plugins, as the profile that used it last
+cchost repo . --profile=work --json
+```
+
+For each skill (keyed by folder name) and plugin, `cchost repo` shows the value in your user settings, the team's `.claude/settings.json` and the folder's `.claude/settings.local.json`, and the one Claude uses (local beats team beats user). Plugin skills follow their plugin's switch. A worktree without its own `.claude` folder uses its main checkout's files. Home is read-only, because its `.claude/settings.local.json` is your user settings. If a settings file has a value Claude rejects, Claude ignores the whole file, and `cchost repo` says so. Nothing is changed.
 
 ## Pinned folders
 

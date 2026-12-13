@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `cchost repos` lists every folder Claude Code has been used in, by any
+  profile: repo, worktree (under its main checkout), folder, temp, missing or
+  home (read-only), which profiles used it and when, and its local overrides.
+  `cchost repo <path> [--profile=NAME]` shows each skill and plugin there with
+  its user, team and local value and the one Claude uses. Read-only.
 - `cchost doctor` warns when a settings file lets Claude update itself:
   sessions not started by cchost (cmux, plain claude, VS Code) run Claude's own
   updater against the same install. `cchost doctor --fix` (or Fix in the web
