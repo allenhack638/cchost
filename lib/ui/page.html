@@ -973,7 +973,7 @@ details.check-group[open]::details-content, details.entry[open]::details-content
   const SOURCE_TEXT = { user: 'you', project: 'team', own: 'this folder\'s own file', local: 'this folder', default: 'default' };
   const SCOPE_TEXT = { user: 'yours', project: 'team', other: 'not on disk', plugin: 'plugin' };
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-  const showVal = (v) => (v === undefined ? '—' : v === true ? 'on' : v === false ? 'off' : String(v));
+  const showVal = (v) => (v === undefined ? '—' : v === true ? 'on' : v === false ? 'off' : Array.isArray(v) ? `list: ${v.join(',')}` : String(v));
 
   async function loadRepos() {
     try {
@@ -1027,13 +1027,28 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     if (p) return p.value;
     return row.values.local === undefined ? 'inherit' : row.values.local;
   }
+  const pluginOf = (s) => repoUi.detail.plugins.find((p) => p.id === s.plugin);
   // The effective value once pending edits apply: local beats team beats you.
+  // A plugin skill follows its plugin, pending change included. A plugin's
+  // list value (enabledPlugins also takes one) counts as on.
   function after(kind, row) {
+    if (kind === 'skill' && row.scope === 'plugin') {
+      const p = pluginOf(row);
+      if (!p) return { v: row.effective, src: row.source };
+      const e = after('plugin', p);
+      return { v: e.v ? 'on' : 'off', src: e.src };
+    }
     if (row.locked) return { v: row.effective, src: row.source };
+    const val = (v) => (kind !== 'plugin' ? v : !row.installed ? null : Array.isArray(v) || v);
     const local = localOf(kind, row);
-    if (local !== 'inherit') return { v: kind === 'plugin' && !row.installed ? null : local, src: 'local' };
-    for (const lv of ['own', 'project', 'user']) if (row.values[lv] !== undefined) return { v: kind === 'plugin' && !row.installed ? null : row.values[lv], src: lv };
+    if (local !== 'inherit') return { v: val(local), src: 'local' };
+    for (const lv of ['own', 'project', 'user']) if (row.values[lv] !== undefined) return { v: val(row.values[lv]), src: lv };
     return { v: kind === 'plugin' ? (row.installed ? false : null) : 'on', src: 'default' };
+  }
+  // A skill row shows "after apply" when it or (for a plugin skill) its plugin has a pending change.
+  function rowPending(kind, row) {
+    if (kind === 'skill' && row.scope === 'plugin') { const p = pluginOf(row); return Boolean(p && !p.locked && pending().has(pkey('plugin', p.id))); }
+    return !row.locked && pending().has(pkey(kind, kind === 'skill' ? row.key : row.id));
   }
   function setPending(kind, key, value, row) {
     const orig = row.values.local === undefined ? 'inherit' : row.values.local;
@@ -1094,18 +1109,20 @@ details.check-group[open]::details-content, details.entry[open]::details-content
   function folderCell(kind, row, label) {
     if (row.locked) return valCell(row.values.local);
     const cur = localOf(kind, row);
-    const val = kind === 'plugin' && cur !== 'inherit' ? (cur ? 'on' : 'off') : cur;
+    const val = kind === 'plugin' && cur !== 'inherit' ? (Array.isArray(cur) ? 'list' : cur ? 'on' : 'off') : cur;
     const opts = kind === 'skill' ? ['inherit', ...SKILL_VALUES] : ['inherit', 'on', 'off'];
-    return `<td><span class="select"><select class="input sm" data-pending="${kind}" data-key="${esc(kind === 'skill' ? row.key : row.id)}" aria-label="This folder: ${esc(label)}">${opts.map((o) => `<option value="${o}"${o === val ? ' selected' : ''}>${o}</option>`).join('')}</select>${icon('updown')}</span></td>`;
+    // A list set in this file is kept as is; it can only be replaced or removed.
+    const list = kind === 'plugin' && Array.isArray(row.values.local) ? `<option value="list"${val === 'list' ? ' selected' : ''}>${esc(showVal(row.values.local))}</option>` : '';
+    return `<td><span class="select"><select class="input sm" data-pending="${kind}" data-key="${esc(kind === 'skill' ? row.key : row.id)}" aria-label="This folder: ${esc(label)}">${opts.map((o) => `<option value="${o}"${o === val ? ' selected' : ''}>${o}</option>`).join('')}${list}</select>${icon('updown')}</span></td>`;
   }
   function effCell(kind, row) {
     const e = after(kind, row);
-    const isPending = !row.locked && pending().has(pkey(kind, kind === 'skill' ? row.key : row.id));
+    const isPending = rowPending(kind, row);
     const text = e.v === null ? 'not installed' : showVal(e.v);
     return `<td><span class="eff"><b class="${text === 'off' || e.v === null ? 'off' : ''}">${esc(text)}</b><span class="src">${isPending ? 'after apply · ' : ''}from ${esc(SOURCE_TEXT[e.src] || e.src)}</span>${row.locked ? `<span class="why">${icon('lock')}${esc(row.reason)}</span>` : ''}</span></td>`;
   }
   function skillRow(s, nested) {
-    const isPending = !s.locked && pending().has(pkey('skill', s.key));
+    const isPending = rowPending('skill', s);
     return `<tr class="${nested ? 'nested' : ''}${isPending ? ' pending' : ''}"><th scope="row" class="nm"><b>${esc(s.label)}</b>${s.label !== s.key ? ` <code>${esc(s.key)}</code>` : ''}<span class="tag">${esc(SCOPE_TEXT[s.scope] || s.scope)}</span>${s.broken ? '<span class="tag warn">broken link</span>' : ''}${s.description ? `<span class="desc" title="${esc(s.description)}">${esc(s.description)}</span>` : ''}</th>
       ${valCell(s.values.user)}${valCell(s.values.project)}${ownCell(s)}${folderCell('skill', s, s.label)}${effCell('skill', s)}</tr>`;
   }
@@ -1922,7 +1939,8 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     const key = el.dataset.key;
     const row = kind === 'skill' ? repoUi.detail.skills.find((s) => s.key === key && s.scope !== 'plugin') : repoUi.detail.plugins.find((p) => p.id === key);
     if (!row || row.locked) return;
-    setPending(kind, key, kind === 'plugin' && el.value !== 'inherit' ? el.value === 'on' : el.value, row);
+    const value = kind !== 'plugin' || el.value === 'inherit' ? el.value : el.value === 'list' ? row.values.local : el.value === 'on';
+    setPending(kind, key, value, row);
     renderKeep();
   });
   document.addEventListener('keydown', (ev) => {

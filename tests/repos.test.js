@@ -373,6 +373,16 @@ describe('computeEffective (pure)', () => {
     expect(out.plugins.map((p) => [p.id, p.effective, p.source])).toEqual([['p@m', false, 'default'], ['q@m', null, 'default']]);
   });
 
+  it('keeps a list value in enabledPlugins and counts it as on', () => {
+    const out = repos.computeEffective({
+      layers: { user: layer({ enabledPlugins: { 'p@m': false } }), project: layer({}), local: layer({ enabledPlugins: { 'p@m': ['a', 'b'] } }) },
+      skills: [{ key: 'p:s', scope: 'plugin', plugin: 'p@m' }],
+      plugins: [{ id: 'p@m', installed: true }],
+    });
+    expect(out.plugins[0]).toMatchObject({ values: { user: false, local: ['a', 'b'] }, effective: true, source: 'local' });
+    expect(out.skills[0].effective).toBe('on');
+  });
+
   it('readOnly locks every row with its reason', () => {
     const out = repos.computeEffective({
       layers: { user: layer({}), project: layer({}), local: layer({}) },

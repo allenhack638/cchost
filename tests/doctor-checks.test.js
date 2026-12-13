@@ -162,6 +162,19 @@ describe('settings validator', () => {
     const bad = doctor.checkSettingsFiles().find((c) => c.status === 'error');
     expect(bad.message).toMatch(/Claude is ignoring this whole file: not valid JSON/);
   });
+
+  it.skipIf(isWin)('reports a settings path that is not a plain file instead of hanging on it', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const fifo = path.join(home, 'fifo');
+    execFileSync('mkfifo', [fifo]);
+    fs.mkdirSync(pool(), { recursive: true });
+    fs.symlinkSync(fifo, path.join(pool(), 'settings.json'));
+    expect(settings.read(path.join(pool(), 'settings.json'))).toEqual({ error: 'not a plain file' });
+    const bad = doctor.checkSettingsFiles().find((c) => c.status === 'error');
+    expect(bad.message).toMatch(/Claude is ignoring this whole file: not a plain file/);
+    const target = settings.selfUpdateTargets().find((t) => t.file === path.join(pool(), 'settings.json'));
+    expect(target.invalid).toBe(true);
+  });
 });
 
 describe('Claude self-update check and autoupdate-off', () => {

@@ -155,6 +155,18 @@ describe.skipIf(isWin)('repo-set apply', () => {
     expect(raw.endsWith('}\n')).toBe(true);
   });
 
+  it('a list value in enabledPlugins: preview names it, inherit removes it, on replaces it', async () => {
+    write(local(), { enabledPlugins: { 'rplug@rmkt': ['a', 'b'] } });
+    const lines = await set({ repoId: id(L.repo), changes: [{ kind: 'plugin', key: 'rplug@rmkt', value: 'inherit' }] }, { dryRun: true });
+    expect(texts(lines)).toMatch(/rplug@rmkt: list: a,b → not set/);
+    await set({ repoId: id(L.repo), changes: [{ kind: 'plugin', key: 'rplug@rmkt', value: 'inherit' }] });
+    expect(readLocal()).toEqual({});
+    write(local(), { enabledPlugins: { 'rplug@rmkt': ['a'] } });
+    await set({ repoId: id(L.repo), changes: [{ kind: 'plugin', key: 'rplug@rmkt', value: true }] });
+    expect(readLocal()).toEqual({ enabledPlugins: { 'rplug@rmkt': true } });
+    await expect(set({ repoId: id(L.repo), changes: [{ kind: 'plugin', key: 'rplug@rmkt', value: ['x'] }] })).rejects.toThrow(/true, false or "inherit"/);
+  });
+
   it('one backup per apply; restore puts the old file back', async () => {
     write(local(), { skillOverrides: { alpha: 'off' }, env: { LOCAL: SECRET } });
     const n = backup.list().length;
