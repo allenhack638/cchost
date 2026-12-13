@@ -34,7 +34,7 @@ Run `cchost agent <topic>`:
 | Topic | Use it for |
 |---|---|
 | `setup` | First-time setup, or "set up cchost for me" |
-| `profiles` | Add, list, log in, rename the existing account, remove |
+| `profiles` | Add, list, log in, rename, move a login, remove |
 | `sharing` | What is shared or private, and changing it |
 | `mcp` | MCP servers: list, copy between profiles, share with all, remove |
 | `doctor` | Something is broken, updating cchost, checking health |

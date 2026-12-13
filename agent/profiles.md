@@ -34,6 +34,21 @@ Never pass `--token=` yourself.
 `cchost use <name> [claude args...]` (or `cc <name>`). Arguments after the
 name go to `claude` unchanged, e.g. `cchost use work --resume`.
 
+## Rename
+
+Renames a profile with its login (the macOS Keychain entry follows the new
+path), plugin paths, pins and search index. Renaming the `~/.claude` account
+only changes its name. It refuses while Claude runs on the profile.
+
+```
+cchost rename <old> <new> --dry-run --json
+cchost rename <old> <new> --json
+```
+
+Show the plan first and apply after the person agrees. Pass on the `warn`
+lines: shell aliases, exported `CLAUDE_CONFIG_DIR` and `.cchost` files that
+still use the old name are not changed. Undo is `cchost rename <new> <old>`.
+
 ## Move or swap a login
 
 Moves a Claude login (and its account details) to another subscription

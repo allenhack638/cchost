@@ -1,14 +1,14 @@
 ---
 name: cchost-manage
-description: Manage cchost profiles for Claude Code. Use when the person wants to add, remove or log in to a profile, move a login to another profile, share or unshare history, skills, settings or CLAUDE.md between profiles, copy or share MCP servers between profiles, fix a profile or cchost that isn't working, update cchost, undo a change cchost made, pin a folder to an account, find and resume a past conversation, or see which skills and plugins load in a folder.
+description: Manage cchost profiles for Claude Code. Use when the person wants to add, rename, remove or log in to a profile, move a login to another profile, share or unshare history, skills, settings or CLAUDE.md between profiles, copy or share MCP servers between profiles, fix a profile or cchost that isn't working, update cchost, undo a change cchost made, pin a folder to an account, find and resume a past conversation, or see which skills and plugins load in a folder.
 ---
 
 # Manage cchost
 
 1. Run `cchost status --json` to see the current state.
 2. Run `cchost agent <topic>` for the task and follow it:
-   - `profiles`: add, log in, name the existing account, move or swap a
-     login between profiles, remove
+   - `profiles`: add, log in, name the existing account, rename, move or
+     swap a login between profiles, remove
    - `sharing`: what is shared or private, and changing it
    - `mcp`: list, copy, share with every profile, remove MCP servers
    - `doctor`: something broken, updates, health checks

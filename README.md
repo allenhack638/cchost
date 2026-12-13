@@ -111,6 +111,7 @@ In Doctor, every issue with an automatic fix has its own **Fix** button with a p
 | `cchost add <name> --existing` | Name the account plain `claude` already uses (`~/.claude`). Nothing is moved; `cchost use <name>` runs it, and `cchost remove <name>` only forgets the name. |
 | `cchost status [--json]` | Everything at a glance: versions, accounts, logins, MCP servers, issues, and suggested next steps. |
 | `cchost mcp list\|copy\|remove\|sync` | MCP servers across profiles. See [MCP servers](#mcp-servers). |
+| `cchost rename <old> <new> [--dry-run]` | Rename a profile with its login: the Keychain entry, plugin paths, pins and search index follow. Any failure undoes every step; undo with `cchost rename <new> <old>`. See [Renaming a profile](#renaming-a-profile). |
 | `cchost login move <from> <to> [--force]` / `cchost login swap <a> <b>` | Move a Claude login (and its account details) to another profile, or swap two. Copies, verifies, then deletes, rolling back if anything fails; backed up first. See [Moving a login](#moving-a-login). |
 | `cchost token <profile>` | Set a custom endpoint's token with hidden input (`--stdin` for scripts). |
 | `cchost repos` / `cchost repo <path> [--profile=<name>]` | Every folder Claude has used, and which skills, plugins and MCP servers load in each. See [Folders, skills and plugins](#folders-skills-and-plugins). |
@@ -290,10 +291,30 @@ So each profile gets its own Keychain entry. Two consequences:
 
 - `cchost list` infers the login from `.claude.json`; it does not read the
   Keychain secret. Treat `LoggedIn` as a login hint, not proof of a live token.
-- The entry is keyed by the exact path string. Renaming, moving, or copying a
-  profile — or addressing it through a different path spelling or symlinked
-  home — changes the key and looks like a logout. Run `claude` under the new
-  path to log in again.
+- The entry is keyed by the exact path string. Moving or copying a profile
+  folder yourself — or addressing it through a different path spelling or
+  symlinked home — changes the key and looks like a logout. Use
+  `cchost rename` to rename a profile and keep its login.
+
+### Renaming a profile
+
+`cchost rename <old> <new>` renames `~/.claude-profiles/<old>`. It refuses
+while Claude runs on the profile, and `--dry-run` previews.
+
+- On macOS the Keychain login is copied to the new path's entry (over
+  `security -i` standard input) and read back before the folder is renamed;
+  the old entry is deleted last. Logins split over several Keychain items are
+  refused.
+- Absolute paths in `plugins/installed_plugins.json` and
+  `known_marketplaces.json`, pins and search index entries follow. The JSON
+  files are backed up first. Any failure undoes every step.
+- It lists what it does not change: `.cchost` files in pinned folders, and
+  lines in `~/.zshrc`, `~/.bashrc` and fish's `config.fish` (read only), and a
+  `CLAUDE_CONFIG_DIR` exported in the current terminal.
+- If the old folder appears again later (Claude started with the old path),
+  `cchost doctor` warns.
+- Renaming the `~/.claude` account (named with `add --existing`) only changes
+  its name. Undo any rename with `cchost rename <new> <old>`.
 
 ### Moving a login
 

@@ -21,6 +21,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   confirmation (`--yes` for agents). Everything is backed up first; the
   backup holds the logins and expires after 7 days. On Linux and Windows the
   login is `<profile>/.credentials.json`. The web view previews only.
+- `cchost rename <old> <new> [--dry-run] [--json]` renames a profile with
+  its login. On macOS the Keychain login is copied to the new path's entry
+  and read back before the folder is renamed, and the old entry is deleted
+  last; logins split over overflow items are refused, and so is a leftover
+  entry at the new path. Absolute paths in `plugins/installed_plugins.json`
+  and `known_marketplaces.json` (Windows paths too), pins, the existing
+  account's name and search index entries follow; the JSON files are backed
+  up first. Refused while Claude runs on the profile. Any failure undoes
+  every step. Lists `.cchost` files, shell startup lines (`~/.zshrc`,
+  `~/.bashrc`, `config.fish`, read only) and an exported
+  `CLAUDE_CONFIG_DIR` that still use the old name. `cc rename` runs cchost.
+  Undo: `cchost rename <new> <old>`.
+- `cchost doctor` warns when a folder renamed by `cchost rename` appears
+  again (something started Claude with the old path).
 - `cchost restore` puts back stored logins from a `login move|swap` backup
   (refused while Claude runs on that profile).
 
