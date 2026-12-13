@@ -23,6 +23,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   temp and linked folders, worktrees whose main checkout is home, and
   files Claude already ignores, asks first when git tracks the file, can add a
   new file to `.git/info/exclude`, and backs it up (`cchost restore <id>`).
+- MCP servers per folder. `cchost repo` (and `--json`, `/api/repo`) lists
+  the user, local, `.mcp.json` and plugin servers Claude would load there,
+  each with a status: on, denied, denied-locked (by user, team or managed
+  settings), disabled for project, tools hidden (`permissions.deny`) or
+  plugin off. Only the public view of each server is shown: no env or header
+  values, secret-looking args and URL parts masked. The Repos page has an MCP
+  tab, and `repo-set` takes `{kind: "mcp", key, value: "off"|"inherit"}`: it
+  adds or removes a `{serverName}` entry in `deniedMcpServers` of the folder's
+  `settings.local.json`, so the server never starts there, for every profile.
+  Other entries (`serverUrl`, `serverCommand`) are kept.
 - A Repos page in the web view: search and filter folders (overrides, running
   now, used by a profile, missing), then set each skill and plugin for the
   folder next to the user and team values and the one Claude uses. Edits stay

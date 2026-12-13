@@ -359,6 +359,77 @@ describe.skipIf(isWin)('repo-set: main checkouts, subfolders and git edge cases'
   });
 });
 
+describe.skipIf(isWin)('repo-set: MCP servers', () => {
+  const install = () => path.join(L.pool, 'plugins', 'cache', 'rmkt', 'rplug', '1.0.0');
+  const mcp = (key, value) => ({ kind: 'mcp', key, value });
+  const one = (c, opts) => set({ repoId: id(L.repo), changes: [c], excludeLocal: true }, opts);
+
+  beforeEach(() => {
+    write(path.join(L.repo, '.mcp.json'), {
+      mcpServers: {
+        projsrv: { type: 'http', url: `https://u:${SECRET}@h.example/mcp?token=${SECRET}`, headers: { Authorization: `Bearer ${SECRET}` } },
+        argsrv: { command: 'node', args: ['s.js', '--api-key', SECRET], env: { K: SECRET } },
+      },
+    });
+    write(path.join(install(), '.mcp.json'), { mcpServers: { plugsrv: { command: 'p', env: { T: SECRET } } } });
+    write(path.join(L.pool, 'settings.json'), { skillOverrides: { alpha: 'off' }, deniedMcpServers: [{ serverName: 'argsrv' }], env: { API_KEY: SECRET } });
+  });
+
+  it('off adds a serverName entry and keeps every other entry; inherit removes all of its own', async () => {
+    write(local(), { deniedMcpServers: [{ serverUrl: 'https://x.example/*' }, { serverName: 'db' }, { serverCommand: ['a', 'b'] }, { serverName: 'db' }], other: 1 });
+    const prev = await one(mcp('projsrv', 'off'), { dryRun: true });
+    expect(texts(prev)).toMatch(/projsrv: not set → off/);
+    expect(prev.find((l) => l.kind === 'change').label).toBe('mcp');
+    await one(mcp('projsrv', 'off'));
+    expect(readLocal()).toEqual({ deniedMcpServers: [{ serverUrl: 'https://x.example/*' }, { serverName: 'db' }, { serverCommand: ['a', 'b'] }, { serverName: 'db' }, { serverName: 'projsrv' }], other: 1 });
+    expect(texts(await one(mcp('projsrv', 'off'), { dryRun: true }))).toMatch(/projsrv: already off here/);
+    await one(mcp('db', 'inherit'));
+    expect(readLocal().deniedMcpServers).toEqual([{ serverUrl: 'https://x.example/*' }, { serverCommand: ['a', 'b'] }, { serverName: 'projsrv' }]);
+  });
+
+  it('an entry Claude skips (two keys) is left alone and does not count as off', async () => {
+    write(local(), { deniedMcpServers: [{ serverName: 'projsrv', serverUrl: 'x' }] });
+    expect(texts(await one(mcp('projsrv', 'off'), { dryRun: true }))).toMatch(/projsrv: not set → off/);
+    await one(mcp('projsrv', 'off'));
+    await one(mcp('projsrv', 'inherit'));
+    expect(readLocal()).toEqual({ deniedMcpServers: [{ serverName: 'projsrv', serverUrl: 'x' }] });
+  });
+
+  it('removing the last entry removes the key; a new file holds only the list', async () => {
+    await one(mcp('plugin:rplug:plugsrv', 'off'));
+    expect(readLocal()).toEqual({ deniedMcpServers: [{ serverName: 'plugin:rplug:plugsrv' }] });
+    await one(mcp('plugin:rplug:plugsrv', 'inherit'));
+    expect(readLocal()).toEqual({});
+  });
+
+  it('refuses unknown servers, bad values, locked servers and a deniedMcpServers that is not a list', async () => {
+    await expect(one(mcp('plugsrv', 'off'), { dryRun: true })).rejects.toMatchObject({ status: 404 });
+    await expect(one(mcp('nope', 'off'), { dryRun: true })).rejects.toMatchObject({ status: 404 });
+    await expect(one(mcp('projsrv', 'on'), { dryRun: true })).rejects.toMatchObject({ status: 400 });
+    await expect(one(mcp('projsrv', false), { dryRun: true })).rejects.toMatchObject({ status: 400 });
+    await expect(one(mcp('argsrv', 'off'), { dryRun: true })).rejects.toThrow(/user settings.*can't undo/);
+    write(local(), { deniedMcpServers: { projsrv: true } });
+    await expect(one(mcp('projsrv', 'off'), { dryRun: true })).rejects.toThrow(/deniedMcpServers/);
+    expect(readLocal()).toEqual({ deniedMcpServers: { projsrv: true } });
+  });
+
+  it('a worktree writes the deny to its main checkout', async () => {
+    await set({ repoId: id(L.wt), changes: [mcp('db', 'off')], excludeLocal: true });
+    expect(readLocal()).toEqual({ deniedMcpServers: [{ serverName: 'db' }] });
+    expect(fs.existsSync(path.join(L.wt, '.claude'))).toBe(false);
+  });
+
+  it('no env, header, arg or URL secret in preview, apply or /api/repo-shaped output', async () => {
+    const lines = [
+      ...await one(mcp('projsrv', 'off'), { dryRun: true }),
+      ...await one(mcp('projsrv', 'off')),
+      ...await one(mcp('argsrv', 'inherit'), { dryRun: true }).catch((e) => [{ text: e.message }]),
+    ];
+    expect(JSON.stringify(lines)).not.toContain('SENTINEL');
+    expect(fs.readFileSync(local(), 'utf8')).not.toContain('SENTINEL');
+  });
+});
+
 function request(port, { method = 'GET', path: p = '/', headers = {}, body } = {}) {
   return new Promise((resolve, reject) => {
     const req = http.request({ host: '127.0.0.1', port, method, path: p, headers }, (res) => {
@@ -404,7 +475,8 @@ describe.skipIf(isWin)('repo routes', () => {
     expect(list.json.repos.find((r) => r.path === L.repo)).toMatchObject({ id: id(L.repo), kind: 'repo', worktrees: [{ id: id(L.wt), path: L.wt }], sessions: [] });
     const one = await get(`/api/repo?id=${id(L.repo)}&profile=default`);
     expect(one.status).toBe(200);
-    expect(Object.keys(one.json).sort()).toEqual(['accounts', 'files', 'git', 'plugins', 'profile', 'repo', 'sessions', 'skills']);
+    expect(Object.keys(one.json).sort()).toEqual(['accounts', 'files', 'git', 'mcp', 'plugins', 'profile', 'repo', 'sessions', 'skills']);
+    expect(one.json.mcp.find((s) => s.key === 'db')).toMatchObject({ scope: 'user', status: 'on', locked: false });
     expect(one.json.accounts).toContain('default');
     expect(one.json.skills.find((s) => s.key === 'alpha')).toMatchObject({ values: { user: 'off' }, effective: 'off', locked: false });
     expect(one.json.plugins.find((p) => p.id === 'rplug@rmkt')).toMatchObject({ installed: true });
@@ -458,7 +530,8 @@ describe.skipIf(isWin)('repo routes', () => {
 
   it('no secret reaches any repo route', async () => {
     write(local(), { skillOverrides: { alpha: 'off' }, env: { LOCAL: SECRET } });
-    const body = { action: 'repo-set', repoId: id(L.repo), changes: [{ kind: 'skill', key: 'alpha', value: 'on' }], excludeLocal: true };
+    write(path.join(L.repo, '.mcp.json'), { mcpServers: { projsrv: { url: `https://u:${SECRET}@h.example/?key=${SECRET}`, headers: { A: SECRET }, args: ['--token', SECRET] } } });
+    const body = { action: 'repo-set', repoId: id(L.repo), changes: [{ kind: 'skill', key: 'alpha', value: 'on' }, { kind: 'mcp', key: 'projsrv', value: 'off' }], excludeLocal: true };
     const prev = await post('/api/preview', body);
     const out = [
       await get('/api/repos'),

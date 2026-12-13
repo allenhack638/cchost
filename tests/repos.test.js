@@ -448,3 +448,154 @@ describe('cchost repos / repo', () => {
     await expect(cli.run(['repo', path.join(home, 'no-such')])).rejects.toThrow(/No folder/);
   });
 });
+
+describe('mcp', () => {
+  const install = () => path.join(L.pool, 'plugins', 'cache', 'rmkt', 'rplug', '0.0.1');
+  const row = (eff, key) => eff.mcp.find((s) => s.key === key);
+  let savedManaged;
+
+  beforeEach(() => {
+    savedManaged = process.env.CCHOST_MANAGED_SETTINGS;
+    process.env.CCHOST_MANAGED_SETTINGS = path.join(tmpOutside, 'managed-settings.json');
+    write(process.env.CCHOST_MANAGED_SETTINGS, { deniedMcpServers: [{ serverName: 'mgd' }] });
+    write(path.join(home, '.claude.json'), {
+      mcpServers: {
+        db: { command: 'db', env: { K: SECRET } },
+        userdenied: { command: 'u' },
+        urlsrv: { type: 'sse', url: 'https://api.example.com/sse' },
+        mgd: { command: 'm' },
+        projsrv: { command: 'shadowed-by-project' },
+      },
+      projects: { [L.repo]: { mcpServers: { localsrv: { command: 'l', env: { K: SECRET } } }, disabledMcpServers: ['db'] }, [home]: {} },
+    });
+    write(path.join(L.repo, '.mcp.json'), {
+      mcpServers: {
+        projsrv: { type: 'http', url: `https://user:${SECRET}@h.example/mcp?token=${SECRET}`, headers: { Authorization: `Bearer ${SECRET}` } },
+        hidden: { command: 'node', args: ['srv.js', '--api-key', SECRET] },
+        mjoff: { command: 'mj' },
+        teamdenied: { command: 't' },
+      },
+    });
+    write(path.join(install(), '.mcp.json'), { plugsrv: { command: 'plug', env: { T: SECRET } } });
+    write(path.join(L.pool, 'settings.json'), {
+      enabledPlugins: { 'rplug@rmkt': true },
+      deniedMcpServers: [{ serverName: 'userdenied' }],
+      permissions: { deny: ['mcp__hidden'] },
+    });
+    write(path.join(L.repo, '.claude', 'settings.json'), { deniedMcpServers: [{ serverName: 'teamdenied' }], disabledMcpjsonServers: ['mjoff'], env: { TOKEN: SECRET } });
+    write(path.join(L.repo, '.claude', 'settings.local.json'), {
+      enabledPlugins: { 'rplug@rmkt': false },
+      deniedMcpServers: [{ serverName: 'localsrv' }, { serverUrl: 'https://api.example.com/*' }, { serverCommand: ['keep', 'me'] }],
+    });
+  });
+
+  afterEach(() => {
+    process.env.CCHOST_MANAGED_SETTINGS = savedManaged;
+  });
+
+  it('lists user, local, project and plugin servers; local beats project beats user', () => {
+    const eff = repos.effective(L.repo, 'default');
+    expect(eff.mcp.map((s) => [s.key, s.scope])).toEqual([
+      ['localsrv', 'local'],
+      ['hidden', 'project'], ['mjoff', 'project'], ['projsrv', 'project'], ['teamdenied', 'project'],
+      ['db', 'user'], ['mgd', 'user'], ['urlsrv', 'user'], ['userdenied', 'user'],
+      ['plugin:rplug:plugsrv', 'plugin'],
+    ]);
+    expect(row(eff, 'plugin:rplug:plugsrv')).toMatchObject({ name: 'plugsrv', plugin: 'rplug@rmkt' });
+    expect(row(eff, 'projsrv')).toMatchObject({ transport: 'http', headerKeys: ['Authorization'] });
+  });
+
+  it('a status per server, with locked reasons where a local file cannot win', () => {
+    const eff = repos.effective(L.repo, 'default');
+    const st = (k) => [row(eff, k).status, row(eff, k).effective, row(eff, k).locked];
+    expect(st('localsrv')).toEqual(['denied', 'off', false]);
+    expect(row(eff, 'localsrv').values).toEqual({ local: 'off' });
+    expect(row(eff, 'localsrv').ifInherit).toBe('on');
+    expect(st('userdenied')).toEqual(['denied-locked', 'off', true]);
+    expect(row(eff, 'userdenied').reason).toMatch(/user settings.*can't undo/);
+    expect(st('teamdenied')).toEqual(['denied-locked', 'off', true]);
+    expect(row(eff, 'teamdenied').reason).toMatch(/team/);
+    expect(st('mgd')).toEqual(['denied-locked', 'off', true]);
+    expect(row(eff, 'mgd').reason).toMatch(/managed/);
+    expect(st('urlsrv')).toEqual(['denied', 'off', true]);
+    expect(row(eff, 'urlsrv').reason).toMatch(/serverUrl/);
+    expect(st('db')).toEqual(['disabled-for-project', 'off', false]);
+    expect(st('mjoff')).toEqual(['disabled-for-project', 'off', false]);
+    expect(st('hidden')).toEqual(['tools-hidden', 'on', false]);
+    expect(st('projsrv')).toEqual(['on', 'on', false]);
+    expect(st('plugin:rplug:plugsrv')).toEqual(['plugin-off', 'off', false]);
+  });
+
+  it('a deny entry with more than one of serverName, serverUrl, serverCommand counts for nothing, as in Claude', () => {
+    write(path.join(L.repo, '.claude', 'settings.local.json'), { deniedMcpServers: [{ serverName: 'localsrv', serverUrl: 'x' }, 'junk', { serverName: 'projsrv', note: 1 }] });
+    const eff = repos.effective(L.repo, 'default');
+    expect(row(eff, 'localsrv').status).toBe('on');
+    expect(row(eff, 'projsrv').status).toBe('denied');
+  });
+
+  it('a serverCommand entry matches the exact command line', () => {
+    write(path.join(L.repo, '.claude', 'settings.local.json'), { deniedMcpServers: [{ serverCommand: ['node', 'srv.js', '--api-key', SECRET] }, { serverCommand: ['mj'] }] });
+    const eff = repos.effective(L.repo, 'default');
+    expect(row(eff, 'hidden')).toMatchObject({ status: 'denied', locked: true });
+    expect(row(eff, 'mjoff')).toMatchObject({ status: 'denied', locked: true });
+    expect(row(eff, 'teamdenied').status).toBe('denied-locked');
+  });
+
+  it('another profile sees its own local servers and no uninstalled plugin servers', () => {
+    const eff = repos.effective(L.repo, 'work');
+    expect(row(eff, 'x')).toMatchObject({ scope: 'local', status: 'on' });
+    expect(row(eff, 'plugin:rplug:plugsrv')).toBeUndefined();
+    expect(row(eff, 'db')).toBeUndefined();
+  });
+
+  it('a worktree uses the main checkout\'s local servers and its own .mcp.json', () => {
+    write(path.join(L.wt, '.mcp.json'), { mcpServers: { wtsrv: { command: 'w' } } });
+    const keys = repos.effective(L.wt, 'default').mcp.map((s) => s.key);
+    expect(keys).toContain('localsrv');
+    expect(keys).toContain('wtsrv');
+    expect(keys).not.toContain('teamdenied');
+  });
+
+  it('plugin.json mcpServers, inline or as a file in the plugin', () => {
+    write(path.join(install(), '.claude-plugin', 'plugin.json'), { name: 'rplug', mcpServers: { inline: { command: 'i' } } });
+    expect(repos.effective(L.repo, 'default').mcp.filter((s) => s.scope === 'plugin').map((s) => s.key)).toEqual(['plugin:rplug:inline']);
+    write(path.join(install(), 'servers.json'), { mcpServers: { fromfile: { command: 'f' } } });
+    write(path.join(install(), '.claude-plugin', 'plugin.json'), { name: 'rplug', mcpServers: './servers.json' });
+    expect(repos.effective(L.repo, 'default').mcp.filter((s) => s.scope === 'plugin').map((s) => s.key)).toEqual(['plugin:rplug:fromfile']);
+    write(path.join(install(), '.claude-plugin', 'plugin.json'), { name: 'rplug', mcpServers: '../../../../../../.claude.json' });
+    expect(repos.effective(L.repo, 'default').mcp.filter((s) => s.scope === 'plugin')).toEqual([]);
+  });
+
+  it('a .mcp.json Claude cannot read is skipped', () => {
+    write(path.join(L.repo, '.mcp.json'), '{ nope');
+    expect(repos.effective(L.repo, 'default').mcp.some((s) => s.scope === 'project')).toBe(false);
+  });
+
+  it('home is read-only for MCP too', () => {
+    expect(repos.effective(home, 'default').mcp.every((s) => s.locked)).toBe(true);
+  });
+
+  it('counts deniedMcpServers names as overrides', async () => {
+    const r = byPath(await repos.discover({ live: noLive }), L.repo);
+    expect(r.overrides).toBe(2);
+  });
+
+  it('never returns env, header, arg or URL secrets: effective, CLI --json and text', async () => {
+    for (const p of ['default', 'work']) expect(JSON.stringify(repos.effective(L.repo, p))).not.toContain(SECRET);
+    expect(JSON.stringify(repos.inventory(L.repo, 'default'))).not.toContain(SECRET);
+    let out = '';
+    const realWrite = process.stdout.write;
+    process.stdout.write = (s) => { out += s; return true; };
+    try {
+      expect(await cli.run(['repo', L.repo, '--profile=default', '--json'])).toBe(0);
+      expect(JSON.parse(out).mcp.length).toBe(10);
+      expect(await cli.run(['repo', L.repo, '--profile=default'])).toBe(0);
+    } finally {
+      process.stdout.write = realWrite;
+    }
+    expect(out).not.toContain(SECRET);
+    expect(out).toMatch(/MCP servers/);
+    expect(out).toMatch(/plugin:rplug:plugsrv.*plugin off/);
+    expect(out).toMatch(/teamdenied.*denied by team/);
+  });
+});
