@@ -5,6 +5,20 @@ All notable changes to `cchost` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Removed
+
+- The `cchost env` stub. It only pointed at `cchost add <profile> --custom`
+  (endpoint setup) and `cchost list <profile>` (view it) since v0.3.1.
+- The `cchost migrate` alias. Use `cchost copy`.
+
+### Changed
+
+- `cchost --help` is shorter and lists every command from one table; the
+  note on the `cc` alias and the C compiler moved to `cchost help cc`.
+- The npm package no longer ships `CHANGELOG.md`.
+
 ## [0.8.5] - 2026-11-22
 
 ### Fixed
