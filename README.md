@@ -111,6 +111,7 @@ In Doctor, every issue with an automatic fix has its own **Fix** button with a p
 | `cchost add <name> --existing` | Name the account plain `claude` already uses (`~/.claude`). Nothing is moved; `cchost use <name>` runs it, and `cchost remove <name>` only forgets the name. |
 | `cchost status [--json]` | Everything at a glance: versions, accounts, logins, MCP servers, issues, and suggested next steps. |
 | `cchost mcp list\|copy\|remove\|sync` | MCP servers across profiles. See [MCP servers](#mcp-servers). |
+| `cchost login move <from> <to> [--force]` / `cchost login swap <a> <b>` | Move a Claude login (and its account details) to another profile, or swap two. Copies, verifies, then deletes, rolling back if anything fails; backed up first. See [Moving a login](#moving-a-login). |
 | `cchost token <profile>` | Set a custom endpoint's token with hidden input (`--stdin` for scripts). |
 | `cchost repos` / `cchost repo <path> [--profile=<name>]` | Every folder Claude has used, and which skills, plugins and MCP servers load in each. See [Folders, skills and plugins](#folders-skills-and-plugins). |
 | `cchost backups` / `cchost restore <id> [--dry-run]` | List and undo cchost's changes to config files. |
@@ -293,6 +294,27 @@ So each profile gets its own Keychain entry. Two consequences:
   profile — or addressing it through a different path spelling or symlinked
   home — changes the key and looks like a logout. Run `claude` under the new
   path to log in again.
+
+### Moving a login
+
+`cchost login move <from> <to>` gives `<to>` the login of `<from>`;
+`cchost login swap <a> <b>` exchanges two. Both work on subscription
+profiles only, refuse while Claude runs on either profile, and ask you to
+type a confirmation (`--yes` skips it; `--dry-run` previews). `move` refuses
+a `<to>` that already has a login unless `--force`.
+
+- The login is copied, read back and compared, and only then deleted from
+  its old place, so it is never in no place. If Claude refreshed it in the
+  meantime, everything is rolled back.
+- On macOS the Keychain is written through `security -i` on standard input,
+  never on the command line. Logins split over several Keychain items are
+  refused.
+- `oauthAccount` and the org policy files move with the login; cached org
+  data in `.claude.json` is cleared so Claude fetches it again.
+- Everything is backed up first; `cchost restore <id>` undoes it. The backup
+  holds the logins (readable by you only) and is deleted after 7 days.
+
+The web view previews a move or swap but does not apply it.
 
 If you need guaranteed account separation on macOS, **custom-endpoint profiles**
 (each has its own token in `.cc-env.json`) or separate macOS user accounts are

@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `cchost login move <from> <to> [--force]` and `cchost login swap <a> <b>`
+  move a Claude login, with its `oauthAccount` and org policy files, to
+  another subscription profile, or swap two. Refused while Claude runs on
+  either profile, for custom endpoint profiles, for logins split over
+  Keychain overflow items, and (move) for a destination that has a login
+  unless `--force`. The login is copied, read back and compared before the
+  source is deleted, and the source is compared with its snapshot first; any
+  difference or failure rolls every step back. Keychain writes go over
+  `security -i` stdin (hex, lines over 4000 bytes refused). Asks for a typed
+  confirmation (`--yes` for agents). Everything is backed up first; the
+  backup holds the logins and expires after 7 days. On Linux and Windows the
+  login is `<profile>/.credentials.json`. The web view previews only.
+- `cchost restore` puts back stored logins from a `login move|swap` backup
+  (refused while Claude runs on that profile).
+
 - `cchost update claude --version=X.Y.Z|stable|latest` installs a chosen
   Claude Code version (checked in the npm registry first; going back needs
   `--force` or a yes; nothing below 2.1.140). `--rollback` reinstalls the

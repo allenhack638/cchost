@@ -1430,6 +1430,13 @@ details.check-group[open]::details-content, details.entry[open]::details-content
     }
     const changes = plan.lines.filter((l) => l.kind === 'change').length;
     const blocked = plan.lines.some((l) => l.kind === 'error' || l.code === 'tracked');
+    if (/^login-/.test(plan.body.action)) {
+      const cmd = `cchost login ${plan.body.action.slice(6)} ${plan.body.from} ${plan.body.to}`;
+      return `<div class="plan" id="plan-preview">
+      <div class="plan-head">${icon('info')}Preview — ${esc(plan.title)}<span class="tag">nothing changed yet</span></div>
+      ${linesHtml(plan.lines, false)}
+      <div class="plan-foot"><span class="note">${blocked ? 'Fix the problems above first' : `Apply in a terminal: <code>${esc(cmd)}</code>`}</span><button class="btn" type="button" data-act="plan-cancel">Close</button></div></div>`;
+    }
     const confirmName = plan.body.action === 'remove';
     const forget = confirmName && profileByName(plan.body.profile) && profileByName(plan.body.profile).alias;
     const held = plan.body.action === 'link' && !plan.body.backup
@@ -1621,9 +1628,22 @@ details.check-group[open]::details-content, details.entry[open]::details-content
         <div class="checks"><label><input type="checkbox" id="copy-force"><span><b>Overwrite items this profile already has</b><span>Off: existing items are kept and skipped.</span></span></label></div>
         <div class="actions"><button class="btn" type="button" data-act="copy" ${busy ? 'disabled' : ''}>${icon('copy')}Preview copy</button></div>
         ${panelState.section === 'copy' ? planBox() : ''}</div>
+      ${loginSection(p, busy)}
       <div class="section"><div class="danger-box"><h3>Remove profile</h3><p class="muted">Deletes this profile's login, sessions and private resources. Shared content in <code>~/.claude</code> is kept.</p>
         <div><button class="btn danger" type="button" data-act="remove" data-profile="${esc(p.name)}">${icon('trash')}Remove ${esc(p.name)}…</button></div></div></div>
     </div>`;
+  }
+
+  // Preview only: moving a login is applied in a terminal, with a typed confirmation.
+  function loginSection(p, busy) {
+    const others = data.profiles.filter((x) => x.name !== p.name && x.kind === 'subscription');
+    if (p.kind !== 'subscription' || !others.length) return '';
+    const picked = panelState.section === 'login' && panelState.plan && panelState.plan.body ? panelState.plan.body.to : null;
+    const options = others.map((x) => `<option value="${esc(x.name)}"${x.name === picked ? ' selected' : ''}>${esc(x.name)}${x.email ? ` (${esc(x.email)})` : ''}</option>`).join('');
+    return `<div class="section"><h3>Move login</h3><p>Give this profile's Claude login to another profile, or swap the two. Here you can only preview it; apply it in a terminal, which asks you to type a confirmation.</p>
+        <div class="field"><label for="login-to">Other profile</label><span class="select"><select class="input" id="login-to">${options}</select>${icon('updown')}</span></div>
+        <div class="actions"><button class="btn" type="button" data-act="login-preview" data-op="move" ${busy ? 'disabled' : ''}>Preview move</button><button class="btn" type="button" data-act="login-preview" data-op="swap" ${busy ? 'disabled' : ''}>Preview swap</button></div>
+        ${panelState.section === 'login' ? planBox() : ''}</div>`;
   }
 
   function panelRemove() {
@@ -1872,6 +1892,11 @@ details.check-group[open]::details-content, details.entry[open]::details-content
       if (open && plan.body && plan.body.groups[0] === g && (plan.body.action === 'link' ? 'shared' : 'private') === to) return;
       preview({ action: to === 'shared' ? 'link' : 'unlink', profile: p.name, groups: [g] },
         `${to === 'shared' ? 'Share' : 'Make private'}: ${GROUP_TEXT[g].toLowerCase()}`, 'share');
+    }
+    if (act === 'login-preview') {
+      const to = $('#login-to').value;
+      const op = t.dataset.op === 'swap' ? 'swap' : 'move';
+      preview({ action: `login-${op}`, from: panelState.profile, to }, op === 'move' ? `Move login to ${to}` : `Swap logins with ${to}`, 'login');
     }
     if (act === 'copy') {
       const force = $('#copy-force').checked;

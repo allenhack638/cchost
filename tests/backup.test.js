@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 describe('backup v2 manifest', () => {
-  it('writes version 2 with a kind on every entry and keeps the file mode', () => {
+  it('writes version 2 with a kind on every entry and keeps the file mode', async () => {
     const f = prof('work', 'settings.json');
     fs.writeFileSync(f, '{"a":1}', { mode: 0o640 });
     if (posix) fs.chmodSync(f, 0o640);
@@ -46,7 +46,7 @@ describe('backup v2 manifest', () => {
     if (posix) expect(m.entries[0].mode).toBe(0o640);
   });
 
-  it('lists v1 manifests as file entries', () => {
+  it('lists v1 manifests as file entries', async () => {
     const f = prof('work', '.claude.json');
     fs.writeFileSync(f, '{"v":1}');
     const id = '20250101-010101-000-old';
@@ -57,11 +57,11 @@ describe('backup v2 manifest', () => {
     const b = backup.list().find((x) => x.id === id);
     expect(b.files).toEqual([f]);
     expect(b.entries).toEqual([{ kind: 'file', path: f, label: null }]);
-    backup.restore(id);
+    await backup.restore(id);
     expect(fs.readFileSync(f, 'utf8')).toBe('{"v":0}');
   });
 
-  it('makes the backup root 0700, fixing an existing one', () => {
+  it('makes the backup root 0700, fixing an existing one', async () => {
     if (!posix) return;
     fs.mkdirSync(backup.root(), { mode: 0o755 });
     fs.chmodSync(backup.root(), 0o755);
@@ -74,7 +74,7 @@ describe('backup v2 manifest', () => {
     expect(fs.statSync(backup.root()).mode & 0o777).toBe(0o700);
   });
 
-  it('gives two backups in the same millisecond different ids', () => {
+  it('gives two backups in the same millisecond different ids', async () => {
     const f = prof('work', 'a.json');
     fs.writeFileSync(f, '{}');
     const ids = new Set();
@@ -91,7 +91,7 @@ describe('path-less kinds', () => {
     return tx.done();
   }
 
-  it('stores a keychain entry 0600 and never lists its service, account or secret', () => {
+  it('stores a keychain entry 0600 and never lists its service, account or secret', async () => {
     const id = keychainBackup();
     const b = backup.list().find((x) => x.id === id);
     expect(b.files).toEqual([]);
@@ -125,27 +125,27 @@ describe('path-less kinds', () => {
     expect(out).not.toContain(SECRET);
   });
 
-  it('refuses to restore a keychain entry here, without naming it', () => {
+  it('refuses a Keychain entry it does not understand, without naming it', async () => {
     const id = keychainBackup();
     let err;
-    try { backup.restore(id, { dryRun: true }); } catch (e) { err = e; }
+    try { await backup.restore(id, { dryRun: true }); } catch (e) { err = e; }
     expect(err.message).toMatch(/Keychain/);
     expect(err.message).not.toContain(SECRET);
-    expect(() => backup.restore(id)).toThrow(/Keychain/);
+    await expect(backup.restore(id)).rejects.toThrow(/Keychain/);
   });
 
-  it('refuses unknown kinds', () => {
+  it('refuses unknown kinds', async () => {
     const f = prof('work', 'a.json');
     fs.writeFileSync(f, '{}');
     const id = snapshot(f);
     const m = manifestOf(id);
     m.entries.push({ kind: 'mystery', path: f });
     writeManifest(id, m);
-    expect(() => backup.restore(id, { dryRun: true })).toThrow(/unknown kind "mystery"/);
-    expect(() => backup.restore(id)).toThrow(/unknown kind/);
+    await expect(backup.restore(id, { dryRun: true })).rejects.toThrow(/unknown kind "mystery"/);
+    await expect(backup.restore(id)).rejects.toThrow(/unknown kind/);
   });
 
-  it('backs up and restores a repo-local settings file', () => {
+  it('backs up and restores a repo-local settings file', async () => {
     const repo = path.join(home, 'src', 'api');
     const f = path.join(repo, '.claude', 'settings.local.json');
     fs.mkdirSync(path.dirname(f), { recursive: true });
@@ -155,11 +155,11 @@ describe('path-less kinds', () => {
     const id = tx.done();
     expect(backup.list()[0].entries).toEqual([{ kind: 'repo-local', path: f, label: null }]);
     fs.writeFileSync(f, '{"after":true}');
-    backup.restore(id);
+    await backup.restore(id);
     expect(fs.readFileSync(f, 'utf8')).toBe('{"before":true}');
   });
 
-  it('refuses a repo-local path that is not .claude/settings.local.json or goes through a link', () => {
+  it('refuses a repo-local path that is not .claude/settings.local.json or goes through a link', async () => {
     const repo = path.join(home, 'src', 'api');
     fs.mkdirSync(path.join(repo, '.claude'), { recursive: true });
     expect(() => backup.begin('x').touch(path.join(repo, '.claude', 'settings.json'), { kind: 'repo-local' })).toThrow(/settings\.local\.json/);
@@ -176,7 +176,7 @@ describe('path-less kinds', () => {
 });
 
 describe('restore safety', () => {
-  it('puts back the original file mode, never readable by others', () => {
+  it('puts back the original file mode, never readable by others', async () => {
     if (!posix) return;
     const f = prof('work', 'settings.json');
     fs.writeFileSync(f, '{"a":1}');
@@ -184,12 +184,12 @@ describe('restore safety', () => {
     const id = snapshot(f);
     fs.writeFileSync(f, '{"a":2}');
     fs.chmodSync(f, 0o600);
-    backup.restore(id);
+    await backup.restore(id);
     expect(fs.readFileSync(f, 'utf8')).toBe('{"a":1}');
     expect(fs.statSync(f).mode & 0o777).toBe(0o600);
   });
 
-  it('keeps a tighter original mode', () => {
+  it('keeps a tighter original mode', async () => {
     if (!posix) return;
     const f = prof('work', 'settings.json');
     fs.writeFileSync(f, '{"a":1}');
@@ -197,32 +197,32 @@ describe('restore safety', () => {
     const id = snapshot(f);
     fs.chmodSync(f, 0o600);
     fs.writeFileSync(f, '{"a":2}');
-    backup.restore(id);
+    await backup.restore(id);
     expect(fs.statSync(f).mode & 0o777).toBe(0o400);
   });
 
-  it('refuses a manifest from a newer cchost', () => {
+  it('refuses a manifest from a newer cchost', async () => {
     const f = prof('work', '.claude.json');
     fs.writeFileSync(f, '{"a":1}');
     const id = snapshot(f);
     writeManifest(id, { ...manifestOf(id), version: 3 });
     fs.writeFileSync(f, '{"a":2}');
-    expect(() => backup.restore(id, { dryRun: true })).toThrow(/newer cchost/);
-    expect(() => backup.restore(id)).toThrow(/newer cchost/);
+    await expect(backup.restore(id, { dryRun: true })).rejects.toThrow(/newer cchost/);
+    await expect(backup.restore(id)).rejects.toThrow(/newer cchost/);
     expect(fs.readFileSync(f, 'utf8')).toBe('{"a":2}');
   });
 
-  it('refuses when the profile folder is gone', () => {
+  it('refuses when the profile folder is gone', async () => {
     const f = prof('work', '.claude.json');
     fs.writeFileSync(f, '{}');
     const id = snapshot(f);
     fs.rmSync(prof('work'), { recursive: true, force: true });
-    expect(() => backup.restore(id, { dryRun: true })).toThrow(/no longer exists/);
-    expect(() => backup.restore(id)).toThrow(/no longer exists/);
+    await expect(backup.restore(id, { dryRun: true })).rejects.toThrow(/no longer exists/);
+    await expect(backup.restore(id)).rejects.toThrow(/no longer exists/);
     expect(fs.existsSync(prof('work'))).toBe(false);
   });
 
-  it('refuses a path that became a link, before saving or writing anything', () => {
+  it('refuses a path that became a link, before saving or writing anything', async () => {
     const f = prof('work', 'settings.json');
     fs.writeFileSync(f, '{"mine":1}');
     const id = snapshot(f);
@@ -232,13 +232,13 @@ describe('restore safety', () => {
     fs.rmSync(f);
     try { fs.symlinkSync(target, f); } catch { return; }
     const before = backup.list().length;
-    expect(() => backup.restore(id)).toThrow(/link/);
+    await expect(backup.restore(id)).rejects.toThrow(/link/);
     expect(fs.readFileSync(target, 'utf8')).toBe('{"pool":1}');
     expect(fs.lstatSync(f).isSymbolicLink()).toBe(true);
     expect(backup.list().length).toBe(before);
   });
 
-  it('checks every entry before changing any', () => {
+  it('checks every entry before changing any', async () => {
     const a = prof('work', 'a.json');
     fs.mkdirSync(prof('gone'));
     const b = prof('gone', 'b.json');
@@ -250,13 +250,13 @@ describe('restore safety', () => {
     const id = tx.done();
     fs.writeFileSync(a, '{"a":1}');
     fs.rmSync(prof('gone'), { recursive: true });
-    expect(() => backup.restore(id)).toThrow(/no longer exists/);
+    await expect(backup.restore(id)).rejects.toThrow(/no longer exists/);
     expect(fs.readFileSync(a, 'utf8')).toBe('{"a":1}');
   });
 });
 
 describe('pruning', () => {
-  it('drops backups holding a secret after 7 days, keeps others', () => {
+  it('drops backups holding a secret after 7 days, keeps others', async () => {
     const f = prof('work', '.credentials.json');
     fs.writeFileSync(f, JSON.stringify({ token: SECRET }));
     const tx = backup.begin('creds');
@@ -275,13 +275,13 @@ describe('pruning', () => {
     expect(fs.existsSync(path.join(backup.root(), secretId))).toBe(false);
   });
 
-  it('a restore of a secret backup is itself marked secret', () => {
+  it('a restore of a secret backup is itself marked secret', async () => {
     const f = prof('work', '.credentials.json');
     fs.writeFileSync(f, '{"t":1}');
     const tx = backup.begin('creds');
     tx.touch(f, { secret: true });
     const id = tx.done();
-    const { backup: undo } = backup.restore(id);
+    const { backup: undo } = await backup.restore(id);
     expect(backup.list().find((b) => b.id === undo).secret).toBe(true);
   });
 });

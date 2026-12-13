@@ -34,6 +34,23 @@ Never pass `--token=` yourself.
 `cchost use <name> [claude args...]` (or `cc <name>`). Arguments after the
 name go to `claude` unchanged, e.g. `cchost use work --resume`.
 
+## Move or swap a login
+
+Moves a Claude login (and its account details) to another subscription
+profile, or swaps two. Useful when an account ended up in the wrong profile.
+
+```
+cchost login move <from> <to> --dry-run --json
+cchost login swap <a> <b> --dry-run --json
+cchost login move <from> <to> --yes --json   # only after the person agreed
+```
+
+Ask first, and ask the person to quit Claude on both profiles: it refuses
+while Claude runs on either. `move` refuses a `<to>` that already has a login;
+`--force` replaces it (ask first; the old one is kept in the backup). The
+result has an undo line (`cchost restore <id>`). The person can also run it
+themselves at a terminal, where it asks them to type a confirmation.
+
 ## Remove
 
 Ask first. Removing deletes the profile's login, sessions and private

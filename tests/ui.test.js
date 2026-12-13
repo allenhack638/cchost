@@ -338,6 +338,19 @@ describe('cchost ui server', () => {
     expect(act.json.activity[0].ok).toBe(false);
   });
 
+  it('previews a login move but refuses to apply it', async () => {
+    await cli.run(['add', 'home']);
+    const prev = await post('/api/preview', { action: 'login-move', from: 'work', to: 'home' });
+    expect(prev.status).toBe(200);
+    expect(prev.json.lines.some((l) => /cchost login move work home/.test(l.text))).toBe(true);
+    const ep = await post('/api/preview', { action: 'login-move', from: 'work', to: 'kimi' });
+    expect(ep.status).toBe(409);
+    expect(ep.json.error).toMatch(/custom endpoint/);
+    const ap = await post('/api/apply', { action: 'login-move', from: 'work', to: 'home' });
+    expect(ap.status).toBe(409);
+    expect(ap.json.error).toMatch(/terminal/);
+  });
+
   it('lists path-less backup kinds and never sends Keychain details', async () => {
     const SECRET = 'SENTINEL-keychain-5544332211';
     const tx = backup.begin('login-move');
