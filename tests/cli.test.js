@@ -186,17 +186,17 @@ describe('cc unknown action', () => {
     await expect(cli.run(['bogus-command'])).resolves.toBe(2);
   });
 
-  it('help migrate prints command-specific help without the banner', async () => {
+  it('help copy prints command-specific help without the banner', async () => {
     let out = '';
     const noop = process.stdout.write;
     process.stdout.write = (s) => { out += s; return true; };
     try {
-      await expect(cli.run(['help', 'migrate'])).resolves.toBe(0);
+      await expect(cli.run(['help', 'copy'])).resolves.toBe(0);
     } finally {
       process.stdout.write = noop;
     }
-    expect(out).toMatch(/Deprecated alias/);
-    expect(out).not.toMatch(/████/);
+    expect(out).toMatch(/cchost copy default <profile>/);
+    expect(out).not.toMatch(/migrate|████/);
   });
 
   it('bare cchost is a short home screen; --help is the full reference', async () => {
@@ -212,10 +212,10 @@ describe('cc unknown action', () => {
       expect(home).toMatch(/cchost \d+\.\d+\.\d+/);
       expect(home).toContain('cchost --help');
       expect(home).toContain('cchost find <words>');
-      expect(home).not.toContain('Shared resources');
+      expect(home).not.toContain('cchost help sharing');
       expect(home.split('\n').length).toBeLessThan(25);
-      expect(out).toContain('Shared resources');
-      expect(out.split('\n').length).toBeGreaterThan(40);
+      expect(out).toContain('cchost help sharing');
+      expect(out.split('\n').length).toBeGreaterThan(25);
     } finally {
       process.stdout.write = noop;
     }
@@ -231,15 +231,6 @@ describe('cc unknown action', () => {
       process.stdout.write = noop;
     }
     expect(out).toMatch(/cchost \d+\.\d+\.\d+/);
-  });
-
-  it('cc env (removed in v0.3.1) returns exit 2 with a migration hint', async () => {
-    let err = '';
-    process.stderr.write = (s) => { err += s; return true; };
-    const code = await cli.run(['env', 'kimi']);
-    expect(code).toBe(2);
-    expect(err).toMatch(/removed in v0\.3\.1/);
-    expect(err).toMatch(/cchost add <profile> --custom/);
   });
 });
 
@@ -357,25 +348,6 @@ describe('cc — v0.4.1 surface', () => {
 
     await expect(cli.run(['remove', 'work'])).rejects.toThrow(/private[\s\S]*--force/i);
     expect(fs.existsSync(pdir)).toBe(true);
-  });
-
-  it('cc migrate forwards to cc copy with a deprecation warning', async () => {
-    const def = path.join(tmpHome, '.claude');
-    fs.mkdirSync(path.join(def, 'projects', 'X'), { recursive: true });
-    fs.writeFileSync(path.join(def, 'projects', 'X', 'p.txt'), 'pool');
-
-    await cli.run(['add', 'work']);
-    await cli.run(['unlink', 'work', '--projects']);
-    const pdir = path.join(tmpHome, '.claude-profiles', 'work');
-
-    let stderr = '';
-    process.stderr.write = (s) => { stderr += s; return true; };
-
-    const code = await cli.run(['migrate', 'default', 'work']);
-    expect(code).toBe(0);
-    expect(stderr).toMatch(/deprecated/i);
-    expect(stderr).toMatch(/cchost copy/);
-    expect(fs.existsSync(path.join(pdir, 'projects', 'X', 'p.txt'))).toBe(true);
   });
 
   it('cc list shows N/7 in the Shared column', async () => {

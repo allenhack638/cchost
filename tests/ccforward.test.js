@@ -4,6 +4,7 @@ import path from 'node:path';
 import url from 'node:url';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import ccforward from '../lib/ccforward.js';
+import commands from '../lib/cli/commands.js';
 
 const posix = process.platform !== 'win32';
 const __dirname = path.dirname(url.fileURLToPath(import.meta.url));
@@ -16,11 +17,9 @@ describe('cc forwarding — which calls go to the compiler', () => {
     expect(ccforward.invokedAsCc(undefined)).toBe(false);
   });
 
-  it('keeps every command the dispatcher knows, so cc <command> never reaches the compiler', () => {
-    const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'cli', 'index.js'), 'utf8');
-    const cmds = [...src.matchAll(/case '([^']+)':/g)].map((m) => m[1]);
-    expect(cmds).toContain('update');
-    for (const cmd of cmds) expect(ccforward.shouldForward([cmd, 'x']), cmd).toBe(false);
+  it('keeps every command in the table, so cc <command> never reaches the compiler', () => {
+    expect(commands.names()).toContain('update');
+    for (const cmd of commands.names()) expect(ccforward.shouldForward([cmd, 'x']), cmd).toBe(false);
   });
 
   it('keeps cchost commands and bare cc, forwards compiler-style calls', () => {
