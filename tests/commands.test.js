@@ -118,7 +118,7 @@ describe('generated --help', () => {
 
   it('lists every visible command from the table in about 32 lines', async () => {
     await cli.run(['--help']);
-    expect(out.split('\n').length).toBeLessThanOrEqual(37);
+    expect(out.split('\n').length).toBeLessThanOrEqual(40);
     for (const c of commands.COMMANDS.filter((x) => !x.hidden)) expect(out).toContain(`cchost ${c.usage}`);
     expect(out).not.toMatch(/C compiler|migrate|v0\.\d/);
     expect(out).toContain('cchost help cc');

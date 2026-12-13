@@ -110,10 +110,10 @@ describe('copy', () => {
     expect(() => mcp.copy({ from: 'ghost', to: ['pk'] })).toThrow(/does not exist/);
   });
 
-  it('restore puts the destination back', () => {
+  it('restore puts the destination back', async () => {
     const before = fs.readFileSync(cj('pk'), 'utf8');
     const lines = mcp.copy({ from: 'work', to: ['pk'] }, { dryRun: false });
-    backup.restore(lines.find((l) => l.backup).backup);
+    await backup.restore(lines.find((l) => l.backup).backup);
     expect(fs.readFileSync(cj('pk'), 'utf8')).toBe(before);
   });
 });

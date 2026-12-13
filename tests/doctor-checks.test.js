@@ -347,14 +347,14 @@ describe('Accounts', () => {
 
   it.skipIf(isWin)('macOS: skips the login check when security cannot run', () => {
     makeProfile('a', { claudeJson: acct('u1') });
-    const savedPath = process.env.PATH;
-    process.env.PATH = path.join(home, 'empty');
+    const saved = process.env.CCHOST_SECURITY_BIN;
+    process.env.CCHOST_SECURITY_BIN = path.join(home, 'empty', 'security');
     try {
       const checks = doctor.checkAccounts('darwin');
       expect(checks.some((x) => x.status === 'warn')).toBe(false);
       expect(checks.some((x) => x.status === 'info' && /Keychain/.test(x.message))).toBe(true);
     } finally {
-      process.env.PATH = savedPath;
+      process.env.CCHOST_SECURITY_BIN = saved;
     }
   });
 
