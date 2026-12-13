@@ -123,7 +123,7 @@ describe.skipIf(WIN)('shims never execute what they complete', () => {
 
   const realCchost = () => fs.writeFileSync(path.join(bin, 'cchost'), `#!/bin/sh\nexec "${process.execPath}" "${BIN}" "$@"\n`, { mode: 0o755 });
   // A cchost that answers with shell code, to test the shim on its own.
-  const hostileCchost = () => fs.writeFileSync(path.join(bin, 'cchost'), `#!/bin/sh\nprintf '%s\\n' 'ok' '$(touch x)' '\`touch y\`' 'a b' '*' '--flag='\n`, { mode: 0o755 });
+  const hostileCchost = () => fs.writeFileSync(path.join(bin, 'cchost'), `#!/bin/sh\nprintf '%s\\n' 'ok' '$(touch x)' '\`touch y\`' 'a b' '*' '--flag=' 'folder\\'\n`, { mode: 0o755 });
 
   const bashRun = (words, cword) => spawnSync('bash', ['--norc', '--noprofile', '-c', `${completion.shim('bash')}
 COMP_WORDS=(${words.map((w) => `'${w}'`).join(' ')}); COMP_CWORD=${cword}
@@ -153,6 +153,7 @@ _cchost`], { cwd: work, env: fakeEnv(), encoding: 'utf8' });
     expect(r.stdout).toContain('[`touch y` ]');
     expect(r.stdout).toContain('[* ]');
     expect(r.stdout).toContain('[--flag=]');
+    expect(r.stdout).toContain('[folder\\]');
     expect(fs.readdirSync(work)).toEqual([]);
   });
 
@@ -177,7 +178,7 @@ _cchost`], { cwd: work, env: fakeEnv(), encoding: 'utf8' });
     const r = zshRun(['cchost', '']);
     expect(r.stdout).toContain('[$(touch x)]');
     expect(r.stdout).toContain('[`touch y`]');
-    expect(r.stdout).toContain('[--flag=]');
+    expect(r.stdout).toContain('[-S]\n[]\n[--]\n[--flag=]\n[folder\\]\n');
     expect(fs.readdirSync(work)).toEqual([]);
   });
 
