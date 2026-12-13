@@ -1,6 +1,12 @@
 #!/usr/bin/env node
 'use strict';
 
+// TAB completion: answered first, with nothing else loaded, checked or written.
+if (process.argv[2] === '__complete') {
+  process.exitCode = require('../lib/cli/complete').main(process.argv.slice(3));
+  return;
+}
+
 const { run } = require('../lib/cli');
 const { maybeForward } = require('../lib/ccforward');
 const update = require('../lib/update');
