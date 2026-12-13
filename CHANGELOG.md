@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `cchost doctor` warns when a settings file lets Claude update itself:
+  sessions not started by cchost (cmux, plain claude, VS Code) run Claude's own
+  updater against the same install. `cchost doctor --fix` (or Fix in the web
+  view) sets `env.DISABLE_AUTOUPDATER="1"`, backed up first.
+  `cchost update claude` mentions it when it is missing.
+- `cchost doctor` checks every settings file for a bad `skillOverrides`
+  value, which makes Claude ignore the whole file.
+- An "Accounts" doctor group: two profiles on one account, a login without
+  account details or the reverse, `.claude.json` readable by others (safe fix:
+  chmod 600), and Keychain logins no profile uses (info only, never deleted).
+  The Keychain is read for attributes only, never the secret.
+- `cchost doctor` notes a newer Claude Code from the update cache.
+- `cchost update claude` skips wrappers such as cmux's claude shim and updates
+  the real install; it says how many sessions keep the old version, and on
+  Windows waits until none are running.
+- `cchost doctor --verbose`.
+
 ### Removed
 
 - The `cchost env` stub. It only pointed at `cchost add <profile> --custom`
@@ -24,6 +43,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   puts the mode back and refuses links, removed profile folders and unknown
   entries before changing anything. Backups holding a secret are deleted
   after 7 days.
+- `cchost doctor` prints only what needs a look plus a one-line summary, and
+  no longer drops the Profiles, MCP, Agent and Search groups. A new `info`
+  status marks things worth knowing that are not problems.
 
 ### Fixed
 
