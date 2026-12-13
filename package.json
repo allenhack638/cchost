@@ -1,7 +1,7 @@
 {
   "name": "cchost",
   "version": "0.8.5",
-  "description": "Multi-account profile manager for Claude Code — switch accounts, share skills/agents/projects, route to custom endpoints. Works on Windows, Linux, and macOS.",
+  "description": "Multi-account profile manager for Claude Code: shared skills/agents/projects, custom endpoints",
   "keywords": [
     "claude",
     "claude-code",
@@ -39,7 +39,6 @@
     "skills",
     ".claude-plugin",
     "README.md",
-    "CHANGELOG.md",
     "LICENSE"
   ],
   "main": "lib/cli/index.js",
