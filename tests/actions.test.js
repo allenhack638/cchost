@@ -40,12 +40,31 @@ describe('state lock around actions', () => {
   });
 
   it('wraps every mutating action', () => {
-    const spy = vi.spyOn(lock, 'withStateLock');
+    const spy = vi.spyOn(lock, 'withStateLockAsync');
     for (const [name, fn] of Object.entries(actions.ACTIONS)) {
       spy.mockClear();
       spy.mockImplementation(() => []);
       fn({}, { dryRun: false });
       expect(spy, name).toHaveBeenCalledTimes(1);
     }
+  });
+});
+
+describe('doctor fixes', () => {
+  const doctor = require('../lib/doctor.js');
+
+  it('each fix runs under the state lock, and one failing fix does not stop the rest', async () => {
+    const seen = [];
+    const results = [
+      { name: 'a', fix: { safe: true, apply: async () => { seen.push(['a', lock.isStateLocked()]); } } },
+      { name: 'b', fix: { safe: true, apply: async () => { throw new Error('boom'); } } },
+      { name: 'c', fix: { safe: true, apply: async () => { seen.push(['c', lock.isStateLocked()]); } } },
+    ];
+    let out = '';
+    const applied = await doctor.applyFixes(results, false, async () => 'y', (t) => { out += t; });
+    expect(seen).toEqual([['a', true], ['c', true]]);
+    expect(applied).toBe(2);
+    expect(out).toMatch(/b.*boom/);
+    expect(lock.isStateLocked()).toBe(false);
   });
 });

@@ -12,7 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `cchost doctor` warns when a settings file lets Claude update itself:
   sessions not started by cchost (cmux, plain claude, VS Code) run Claude's own
   updater against the same install. `cchost doctor --fix` (or Fix in the web
-  view) sets `env.DISABLE_AUTOUPDATER="1"`, backed up first.
+  view) sets `env.DISABLE_AUTOUPDATER="1"`, backed up first. A settings file
+  that links outside `~/.claude*` (dotfiles, nix) is named but left alone.
   `cchost update claude` mentions it when it is missing.
 - `cchost doctor` checks every settings file for a bad `skillOverrides`
   value, which makes Claude ignore the whole file.
@@ -37,10 +38,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `cchost --help` is shorter and lists every command from one table; the
   note on the `cc` alias and the C compiler moved to `cchost help cc`.
 - The npm package no longer ships `CHANGELOG.md`.
-- Changes made from the CLI and the web view take one shared lock, and the
-  web view applies one change at a time.
+- Changes made from the CLI, `cchost doctor --fix` and the web view take one
+  shared lock, and the web view applies one change at a time without blocking
+  while it waits.
 - Backups record what kind of thing each entry is and its file mode. Restore
-  puts the mode back and refuses links, removed profile folders and unknown
+  puts the mode back (never readable by others) and refuses backups from a
+  newer cchost, links, removed profile folders and unknown
   entries before changing anything. Backups holding a secret are deleted
   after 7 days.
 - `cchost doctor` prints only what needs a look plus a one-line summary, and

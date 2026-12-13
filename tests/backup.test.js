@@ -176,7 +176,7 @@ describe('path-less kinds', () => {
 });
 
 describe('restore safety', () => {
-  it('puts back the original file mode', () => {
+  it('puts back the original file mode, never readable by others', () => {
     if (!posix) return;
     const f = prof('work', 'settings.json');
     fs.writeFileSync(f, '{"a":1}');
@@ -186,7 +186,30 @@ describe('restore safety', () => {
     fs.chmodSync(f, 0o600);
     backup.restore(id);
     expect(fs.readFileSync(f, 'utf8')).toBe('{"a":1}');
-    expect(fs.statSync(f).mode & 0o777).toBe(0o644);
+    expect(fs.statSync(f).mode & 0o777).toBe(0o600);
+  });
+
+  it('keeps a tighter original mode', () => {
+    if (!posix) return;
+    const f = prof('work', 'settings.json');
+    fs.writeFileSync(f, '{"a":1}');
+    fs.chmodSync(f, 0o400);
+    const id = snapshot(f);
+    fs.chmodSync(f, 0o600);
+    fs.writeFileSync(f, '{"a":2}');
+    backup.restore(id);
+    expect(fs.statSync(f).mode & 0o777).toBe(0o400);
+  });
+
+  it('refuses a manifest from a newer cchost', () => {
+    const f = prof('work', '.claude.json');
+    fs.writeFileSync(f, '{"a":1}');
+    const id = snapshot(f);
+    writeManifest(id, { ...manifestOf(id), version: 3 });
+    fs.writeFileSync(f, '{"a":2}');
+    expect(() => backup.restore(id, { dryRun: true })).toThrow(/newer cchost/);
+    expect(() => backup.restore(id)).toThrow(/newer cchost/);
+    expect(fs.readFileSync(f, 'utf8')).toBe('{"a":2}');
   });
 
   it('refuses when the profile folder is gone', () => {

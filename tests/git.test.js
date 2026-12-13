@@ -58,6 +58,36 @@ describe.skipIf(isWin)('safeGit', () => {
     expect(fs.existsSync(hookMarker)).toBe(false);
   });
 
+  it('never runs filter, diff or textconv programs the repo names', async () => {
+    const run = (name, tail = 'cat "$@"') => {
+      const p = path.join(dir, `${name}.sh`);
+      fs.writeFileSync(p, `#!/bin/sh\ntouch "${path.join(dir, `ran-${name}`)}"\n${tail}\n`, { mode: 0o755 });
+      return p;
+    };
+    execFileSync('git', ['-C', repo, 'add', 'a.txt']);
+    execFileSync('git', ['-C', repo, 'commit', '-q', '--no-verify', '-m', 'a']);
+    const cfg = (k, v) => execFileSync('git', ['-C', repo, 'config', k, v]);
+    cfg('core.fsmonitor', 'false');
+    cfg('filter.my.drv.clean', run('clean'));
+    cfg('filter.my.drv.smudge', run('smudge'));
+    cfg('filter.p.process', run('process', 'exit 1'));
+    cfg('diff.tc.textconv', run('textconv'));
+    cfg('diff.cmd.command', run('command', 'exit 0'));
+    cfg('diff.external', run('external', 'exit 0'));
+    fs.writeFileSync(path.join(repo, '.gitattributes'), 'a.txt filter=my.drv diff=tc\n*.b filter=p diff=cmd\n');
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'changed');
+    fs.writeFileSync(path.join(repo, 'x.b'), 'b');
+    await safeGit(repo, ['status', '--porcelain']);
+    await safeGit(repo, ['diff']);
+    await safeGit(repo, ['diff', '--ext-diff']);
+    await safeGit(repo, ['add', 'a.txt', 'x.b']);
+    await safeGit(repo, ['diff', '--cached']);
+    await safeGit(repo, ['checkout', '--', 'a.txt']);
+    expect(fs.readdirSync(dir).filter((n) => n.startsWith('ran-'))).toEqual([]);
+    execFileSync('git', ['-C', repo, 'diff', 'HEAD', '--', 'a.txt']);
+    expect(fs.readdirSync(dir).filter((n) => n.startsWith('ran-')).length).toBeGreaterThan(0);
+  });
+
   it('rejects with git\'s error outside a repo', async () => {
     await expect(safeGit(dir, ['status'])).rejects.toThrow();
   });

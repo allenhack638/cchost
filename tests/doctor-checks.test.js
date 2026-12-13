@@ -199,6 +199,39 @@ describe('Claude self-update check and autoupdate-off', () => {
     expect(JSON.parse(fs.readFileSync(path.join(pool(), 'settings.json'), 'utf8')).env.DISABLE_AUTOUPDATER).toBe('1');
   });
 
+  it.skipIf(isWin)('a settings.json linked outside ~/.claude* is named, left alone, and never breaks doctor --fix', async () => {
+    const dotfiles = path.join(home, 'dotfiles', 'settings.json');
+    writeJson(dotfiles, { env: { FOO: 'bar' } });
+    fs.mkdirSync(pool(), { recursive: true });
+    fs.symlinkSync(dotfiles, path.join(pool(), 'settings.json'));
+    makeProfile('a');
+    const check = doctor.checkSelfUpdate();
+    expect(check.status).toBe('warn');
+    expect(check.message).toMatch(/DISABLE_AUTOUPDATER/);
+    expect(check.fix).toBeFalsy();
+    const preview = actions.ACTIONS['autoupdate-off']({}, { dryRun: true });
+    expect(preview.some((l) => l.kind === 'change')).toBe(false);
+    expect(preview.some((l) => l.kind === 'warn' && /outside/.test(l.text))).toBe(true);
+    const { code } = await capture(() => cli.run(['doctor', '--fix']));
+    expect(code).not.toBe(undefined);
+    expect(fs.readFileSync(dotfiles, 'utf8')).not.toContain('DISABLE_AUTOUPDATER');
+  });
+
+  it.skipIf(isWin)('with a private settings.json too, the fix covers it and skips the outside one', async () => {
+    const dotfiles = path.join(home, 'dotfiles', 'settings.json');
+    writeJson(dotfiles, {});
+    fs.mkdirSync(pool(), { recursive: true });
+    fs.symlinkSync(dotfiles, path.join(pool(), 'settings.json'));
+    const priv = makeProfile('work', { sharedSettings: false });
+    writeJson(path.join(priv, 'settings.json'), {});
+    const check = doctor.checkSelfUpdate();
+    expect(check.fix.safe).toBe(true);
+    await check.fix.apply(() => {});
+    expect(JSON.parse(fs.readFileSync(path.join(priv, 'settings.json'), 'utf8')).env.DISABLE_AUTOUPDATER).toBe('1');
+    expect(fs.readFileSync(dotfiles, 'utf8')).not.toContain('DISABLE_AUTOUPDATER');
+    expect(doctor.checkSelfUpdate().fix).toBeFalsy();
+  });
+
   it('plain doctor never writes it', async () => {
     makeProfile('a');
     await capture(() => cli.run(['doctor']));

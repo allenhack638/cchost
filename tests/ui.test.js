@@ -286,6 +286,19 @@ describe('cchost ui server', () => {
     expect((await post('/api/apply', { ...body, expect: { 'not/absolute': 'x' } })).status).toBe(400);
   });
 
+  it('a source file Claude rewrites after the preview does not make the apply stale', async () => {
+    const src = path.join(tmpHome, '.claude-profiles', 'kimi', '.claude.json');
+    fs.writeFileSync(src, JSON.stringify({ numStartups: 1, mcpServers: { db: { command: 'db' } } }));
+    const work = path.join(tmpHome, '.claude-profiles', 'work', '.claude.json');
+    const body = { action: 'mcp-copy', from: 'kimi', to: ['work'], servers: ['db'] };
+    const prev = await post('/api/preview', body);
+    expect(Object.keys(prev.json.expect)).not.toContain(fs.realpathSync(src));
+    fs.writeFileSync(src, JSON.stringify({ numStartups: 2, mcpServers: { db: { command: 'db' } } }));
+    const ok = await post('/api/apply', { ...body, expect: prev.json.expect });
+    expect(ok.status).toBe(200);
+    expect(JSON.parse(fs.readFileSync(work, 'utf8')).mcpServers.db.command).toBe('db');
+  });
+
   it('runs one apply at a time', async () => {
     const original = actions.ACTIONS.unpin;
     let running = 0;

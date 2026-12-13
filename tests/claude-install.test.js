@@ -108,7 +108,9 @@ describe('Claude Code install repair', () => {
     fs.writeFileSync(install.lockFile(), JSON.stringify({ pid: 2 ** 22 + 7, at: Date.now() }));
     expect(install.acquireLock()).toBe(true);
     install.releaseLock();
-    fs.writeFileSync(install.lockFile(), JSON.stringify({ pid: process.pid, at: Date.now() - install.LOCK_STALE_MS - 1 }));
+    const old = (Date.now() - install.LOCK_STALE_MS - 1000) / 1000;
+    fs.writeFileSync(install.lockFile(), JSON.stringify({ pid: process.pid, at: old * 1000 }));
+    fs.utimesSync(install.lockFile(), old, old);
     expect(install.acquireLock()).toBe(true);
     install.releaseLock();
   });
@@ -132,11 +134,11 @@ describe('Claude Code install repair', () => {
   it('never removes a lock while another process is reclaiming it', () => {
     fs.mkdirSync(path.dirname(install.lockFile()), { recursive: true });
     fs.writeFileSync(install.lockFile(), JSON.stringify({ pid: 2 ** 22 + 7, at: Date.now(), token: 'dead' }));
-    fs.writeFileSync(`${install.lockFile()}.guard`, '1');
+    fs.writeFileSync(`${install.lockFile()}.guard-dead.0`, '1');
     expect(install.acquireLock()).toBe(false);
     expect(JSON.parse(fs.readFileSync(install.lockFile(), 'utf8')).token).toBe('dead');
     const old = (Date.now() - 2 * 60 * 1000) / 1000;
-    fs.utimesSync(`${install.lockFile()}.guard`, old, old);
+    fs.utimesSync(`${install.lockFile()}.guard-dead.0`, old, old);
     expect(install.acquireLock()).toBe(true);
     install.releaseLock();
     expect(fs.existsSync(install.lockFile())).toBe(false);
@@ -144,7 +146,7 @@ describe('Claude Code install repair', () => {
 
   it('releases its own lock even while a crashed process left the guard behind', () => {
     expect(install.acquireLock()).toBe(true);
-    fs.writeFileSync(`${install.lockFile()}.guard`, '1');
+    fs.writeFileSync(`${install.lockFile()}.guard-x.0`, '1');
     install.releaseLock();
     expect(fs.existsSync(install.lockFile())).toBe(false);
   });
@@ -317,6 +319,15 @@ describe('Claude Code install repair', () => {
     await expect(install.update({ write: () => {}, live, platform: 'win32', npm })).rejects.toThrow(/1 session running.*close/i);
     expect(fs.existsSync(install.lockFile())).toBe(false);
   });
+  it('on Windows, names the session files it could not check so a stale one can be removed', async () => {
+    interrupted();
+    const live = async () => [{ pid: 4321, configDir: path.join(tmp, 'p'), verified: false }];
+    const npm = () => { throw new Error('ran'); };
+    const err = await install.update({ write: () => {}, live, platform: 'win32', npm }).catch((e) => e);
+    expect(err.message).toMatch(/could not check/i);
+    expect(err.message).toContain(path.join(tmp, 'p', 'sessions', '4321.json'));
+  });
+
   it('update claude hints at turning off Claude\'s own updater, without writing it', async () => {
     healthy();
     fs.mkdirSync(path.join(tmp, '.claude-profiles', 'a'), { recursive: true });
