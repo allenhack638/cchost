@@ -218,8 +218,9 @@ describe('doctor.runChecks — individual checks', () => {
   it('an unpatched Node.js says what to install', () => {
     const c = doctor.checkNodeVersion('24.19.0');
     expect(c.message).toContain('v24.19.0');
-    expect(c.fix.description).toMatch(/24\.24\.0/);
-    expect(doctor.checkNodeVersion('20.20.2').fix.description).toMatch(/end-of-life/);
+    expect(c.message).toMatch(/24\.24\.0/);
+    expect(doctor.formatText([c])).toMatch(/24\.24\.0/);
+    expect(doctor.formatText([doctor.checkNodeVersion('20.20.2')])).toMatch(/end-of-life/);
   });
 
   it('conflicting env vars check is ok when none are set', () => {
