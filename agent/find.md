@@ -45,6 +45,22 @@ Resuming opens an interactive Claude session, which is the person's job:
 
 `open` only resolves sessions inside the scope you would search.
 
+### Conversations owned by another account
+
+Claude Code records which account owns each conversation. When a different
+account resumes it, Claude Code stops with "This session belongs to another
+account" and offers: exit, change login, or "Copy to <account> and continue".
+The copy is owned by the new account and starts from the last compaction; the
+original stays with its account. Conversations from before Claude Code
+2.1.325 have no owner and open anywhere.
+
+History is shared across profiles, so this happens when a conversation is
+resumed under a profile signed in to a different account. `cchost open`
+picks the profile signed in to the owner, and prints a note when `--profile`
+(or `cchost use <profile> --resume <id>`) points at another account. Never
+edit the owner lines in session files to get around the prompt; tell the
+person to pick the owner's profile, or the copy if they mean to switch.
+
 `cchost open` with no id lists the 10 most recent conversations in the scope
 (at a terminal the person picks one by number). Use it when the person wants
 to "continue where I left off here" without remembering words to search for.

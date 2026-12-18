@@ -223,6 +223,29 @@ describe('doctor.runChecks — individual checks', () => {
     expect(doctor.formatText([doctor.checkNodeVersion('20.20.2')])).toMatch(/end-of-life/);
   });
 
+  it('notes when shared history spans several accounts, and only then', async () => {
+    const quiet = () => { const w = process.stdout.write; process.stdout.write = () => true; return () => { process.stdout.write = w; }; };
+    await withTmpHome(async (home) => {
+      const restore = quiet();
+      try {
+        fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+        await cli.run(['add', 'a']);
+        await cli.run(['add', 'b']);
+        await cli.run(['add', 'c', '--private']);
+      } finally { restore(); }
+      const sign = (name, uuid) => fs.writeFileSync(path.join(home, '.claude-profiles', name, '.claude.json'), JSON.stringify({ oauthAccount: { accountUuid: uuid } }));
+      sign('a', 'uuid-1');
+      sign('b', 'uuid-1');
+      sign('c', 'uuid-2');
+      expect(doctor.checkSharedHistoryOwners()).toBe(null);
+      sign('b', 'uuid-3');
+      const c = doctor.checkSharedHistoryOwners();
+      expect(c.status).toBe('ok');
+      expect(c.message).toMatch(/shared across 2 accounts/);
+      expect(c.message).toMatch(/cchost open uses the owner's profile/);
+    });
+  });
+
   it('conflicting env vars check is ok when none are set', () => {
     const saved = {};
     const vars = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN'];

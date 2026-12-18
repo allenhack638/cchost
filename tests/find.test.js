@@ -5,6 +5,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import cli from '../lib/cli/index.js';
 import pins from '../lib/pins.js';
 import find from '../lib/find.js';
+import owner from '../lib/owner.js';
+import launch from '../lib/cli/launch.js';
 
 const SECRET = 'sk-SENTINEL-find-0123456789abcdef';
 const OAUTH = 'oauth-SENTINEL-refresh-zz99';
@@ -439,3 +441,68 @@ describe('open — resolution', () => {
     expect((await run('--help')).out).toContain('cchost find');
   });
 });
+
+describe('open — conversation owner', () => {
+  const UUID_P1 = '11111111-aaaa-4bbb-8ccc-000000000001';
+  const UUID_ME = '22222222-aaaa-4bbb-8ccc-000000000002';
+  const ownerLine = (uuid) => `${JSON.stringify({ type: 'session-owner', accountUuid: uuid, organizationUuid: 'org', sessionId: 'x' })}\n`;
+  const signIn = (file, uuid) => {
+    const j = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+    fs.writeFileSync(file, JSON.stringify({ ...j, oauthAccount: { ...(j.oauthAccount || {}), accountUuid: uuid } }));
+  };
+  const g = { root: null, profiles: null, source: 'global', confirmed: true };
+
+  it('reads the newest owner from the end of a transcript, or from its first line in a copy', () => {
+    expect(owner.ownerOf(A1)).toBe(null);
+    fs.appendFileSync(A1, ownerLine(UUID_ME) + ownerLine(UUID_P1));
+    expect(owner.ownerOf(A1)).toBe(UUID_P1);
+    const big = path.join(home, 'big.jsonl');
+    fs.writeFileSync(big, ownerLine(UUID_ME) + `${JSON.stringify({ type: 'user', pad: 'x'.repeat(1500000) })}\n`);
+    expect(owner.ownerOf(big)).toBe(UUID_ME);
+    fs.appendFileSync(big, ownerLine(UUID_P1));
+    expect(owner.ownerOf(big)).toBe(UUID_P1);
+    expect(owner.ownerOf(path.join(home, 'missing.jsonl'))).toBe(null);
+  });
+
+  it('opens a conversation in the profile signed in to its owner, and explains an explicit other profile', async () => {
+    tty(true);
+    signIn(path.join(home, '.claude-profiles', 'p1', '.claude.json'), UUID_P1);
+    await find.refresh(g);
+    expect(find.resolveOpen(g, 'bbbb').account).toBe('work');
+    fs.appendFileSync(B1, ownerLine(UUID_P1));
+    const t = find.resolveOpen(g, 'bbbb');
+    expect(t.account).toBe('p1');
+    expect(t.owner).toEqual({ owner: UUID_P1, profiles: ['p1'] });
+    expect(owner.mismatchNote(t.owner, 'p1', () => '')).toBe(null);
+    const other = find.resolveOpen(g, 'bbbb', { profile: 'work' });
+    expect(other.account).toBe('work');
+    const note = owner.mismatchNote(other.owner, 'work', (n) => `cchost open bbbb1111 --profile=${n}`);
+    expect(note).toMatch(/belongs to the account of 'p1'/);
+    expect(note).toMatch(/last compaction/);
+    expect(note).toContain('cchost open bbbb1111 --profile=p1');
+  });
+
+  it('a pinned folder keeps its own profile; an owner nobody is signed in to is named as such', async () => {
+    pins.pin('work', projA);
+    fs.appendFileSync(A1, ownerLine(UUID_ME));
+    await find.refresh(pins.scope(projA));
+    const t = find.resolveOpen(pins.scope(projA), 'aaaa1111');
+    expect(t.account).toBe('work');
+    expect(owner.mismatchNote(t.owner, 'work', () => 'x')).toMatch(/no profile here is signed in to/);
+  });
+
+  it('cchost use <profile> --resume <id> warns only when another account owns it', async () => {
+    await json('add', 'me', '--existing', '--json');
+    signIn(path.join(home, '.claude.json'), UUID_ME);
+    signIn(path.join(home, '.claude-profiles', 'p1', '.claude.json'), UUID_P1);
+    fs.appendFileSync(A1, ownerLine(UUID_ME));
+    cwd = projA;
+    const id = 'aaaa1111-0000-0000-0000-000000000001';
+    expect(launch.resumeNote('me', ['--resume', id])).toBe(null);
+    expect(launch.resumeNote('p1', ['--resume', id])).toContain(`cchost use me --resume ${id}`);
+    expect(launch.resumeNote('p1', ['-r', id, '--model', 'x'])).toMatch(/belongs to the account of 'me'/);
+    expect(launch.resumeNote('p1', ['--continue'])).toBe(null);
+    expect(launch.resumeNote('p1', ['--resume', A2.slice(-42, -6)])).toBe(null);
+  });
+});
+
