@@ -111,7 +111,9 @@ describe('doctor text output', () => {
     const loud = await capture(() => cli.run(['doctor', '--verbose']));
     expect(loud.out.split('\n').length).toBeGreaterThan(quiet.out.split('\n').length);
     expect(loud.out).toContain('Node.js version');
-    expect(quiet.out).not.toContain('Node.js version');
+    // A passing check is hidden; this runtime's Node may itself lack the fixes.
+    if (doctor.checkNodeVersion().status === 'ok') expect(quiet.out).not.toContain('Node.js version');
+    else expect(quiet.out).toContain('missing security fixes');
     expect(quiet.out).toMatch(/\d+ checks? OK/);
     const json = await capture(() => cli.run(['doctor', '--json']));
     const parsed = JSON.parse(json.out);

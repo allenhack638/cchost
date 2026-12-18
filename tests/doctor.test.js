@@ -196,13 +196,30 @@ describe('cc doctor --fix', () => {
 });
 
 describe('doctor.runChecks — individual checks', () => {
-  it('Node.js version check is ok (this process is >= 18)', () => {
+  it('Node.js version check runs', () => {
     withTmpHome(() => {
       const results = doctor.runChecks();
       const c = results.find(r => r.name === 'Node.js version');
       expect(c).toBeDefined();
-      expect(c.status).toBe('ok');
+      expect(['ok', 'warn']).toContain(c.status);
     });
+  });
+
+  it('Node.js version is ok only on a release with the Dec 2026 security fixes', () => {
+    const status = (v) => doctor.checkNodeVersion(v).status;
+    for (const v of ['22.24.0', '22.30.1', '24.24.0', '24.25.0', '26.15.1', '26.16.0', '27.0.0']) {
+      expect(status(v), v).toBe('ok');
+    }
+    for (const v of ['18.20.0', '20.20.2', '21.7.0', '22.23.5', '23.11.0', '24.19.0', '24.23.0', '25.9.0', '26.15.0', '26.0.0']) {
+      expect(status(v), v).toBe('warn');
+    }
+  });
+
+  it('an unpatched Node.js says what to install', () => {
+    const c = doctor.checkNodeVersion('24.19.0');
+    expect(c.message).toContain('v24.19.0');
+    expect(c.fix.description).toMatch(/24\.24\.0/);
+    expect(doctor.checkNodeVersion('20.20.2').fix.description).toMatch(/end-of-life/);
   });
 
   it('conflicting env vars check is ok when none are set', () => {

@@ -7,7 +7,7 @@ description: Set up cchost, the multi-account manager for Claude Code. Use when 
 
 1. Check whether cchost is installed: `cchost --version`.
    - Not found: ask the person, then install with
-     `npm install -g cchost@latest` (needs Node.js 18+).
+     `npm install -g cchost@latest` (needs Node.js 22.24+, 24.24+ or 26.15.1+).
 2. Run `cchost agent setup` and follow it from step 0.
 
 Rules that always apply (details in `cchost agent`):

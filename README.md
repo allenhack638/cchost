@@ -27,7 +27,7 @@
 npm install -g cchost
 ```
 
-Requires Node.js 18+ and Claude Code 2.1.140+ (`curl -fsSL https://claude.ai/install.sh | bash`, or `npm install -g @anthropic-ai/claude-code`).
+Requires Node.js 22.24+, 24.24+ or 26.15.1+ and Claude Code 2.1.140+ (`curl -fsSL https://claude.ai/install.sh | bash`, or `npm install -g @anthropic-ai/claude-code`).
 
 `cchost` is the primary command. The same binary is also installed as `cc` for
 backwards compatibility. Because `cc` is also the C compiler on macOS and
