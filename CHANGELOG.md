@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- `cchost open` resumes a conversation under the profile signed in to the
+  account that owns it. Claude Code now asks before another account resumes
+  a conversation ("This session belongs to another account"), and history is
+  shared across profiles, so picking the owner avoids that prompt.
+- `cchost open --profile=<name>` and `cchost use <name> --resume <id>` print
+  a note first when that profile's account doesn't own the conversation:
+  Claude Code's copy starts from the last compaction, and the original stays
+  with its account.
+- `cchost doctor --verbose` notes when shared history spans several accounts.
+
 ### Security
 
 - Requires a Node.js release with the December 2026 security fixes:
