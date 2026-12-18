@@ -12,7 +12,7 @@ cchost --version
 
 - **Not found:** ask "cchost isn't installed. Install it with
   `npm install -g cchost@latest`?" Install only after they agree. If npm is
-  missing, tell them to install Node.js 18+ first.
+  missing, tell them to install Node.js 22.24+, 24.24+ or 26.15.1+ first.
 - **Found:** continue. If `status` shows `cchost.updateAvailable`, offer
   `npm install -g cchost@latest` before going on.
 

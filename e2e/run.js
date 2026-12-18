@@ -83,6 +83,17 @@ const hasServer = (file, name) => {
   try { return Boolean(readJson(file).mcpServers?.[name]); } catch { return false; }
 };
 
+// Mark `dir` as trusted in a Claude config, under every spelling Claude may use.
+function trustFolder(file, dir) {
+  if (!fs.existsSync(file)) return;
+  const j = readJson(file);
+  j.projects = j.projects || {};
+  for (const d of new Set([dir, safeReal(dir), dir.replace(/\\/g, '/'), safeReal(dir).replace(/\\/g, '/')])) {
+    j.projects[d] = { ...(j.projects[d] || {}), hasTrustDialogAccepted: true };
+  }
+  fs.writeFileSync(file, JSON.stringify(j, null, 2));
+}
+
 function fakeMcpServer() {
   const file = path.join(root, 'fake-mcp.js');
   fs.writeFileSync(file, `
@@ -206,6 +217,8 @@ async function main() {
   check('doctor has no errors', doc.data?.summary?.error === 0, JSON.stringify((doc.data?.checks || []).filter((c) => c.status !== 'ok')));
 
   // Real claude reads what cchost wrote, launched through cchost itself.
+  // Claude Code skips MCP health checks in folders it hasn't trusted.
+  for (const f of [...['work', 'personal', 'solo'].map(profileJson), path.join(home, '.claude.json')]) trustFolder(f, root);
   for (const p of ['work', 'personal', 'solo']) {
     const r = run('cchost', ['use', p, 'mcp', 'list'], { timeout: 90000 });
     check(`claude via cchost use ${p}: fakesrv connected`, /fakesrv/.test(r.out) && /connected/i.test(r.out) && !/failed/i.test(r.out), r.out);

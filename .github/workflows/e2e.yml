@@ -20,8 +20,7 @@ jobs:
         claude: [npm, native]
         node: [22]
         include:
-          - { os: ubuntu-latest, claude: npm, node: 20 }
-          - { os: windows-latest, claude: npm, node: 20 }
+          - { os: ubuntu-latest, claude: npm, node: 24 }
           - { os: windows-latest, claude: native, node: 24 }
     runs-on: ${{ matrix.os }}
     steps:
@@ -30,6 +29,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
+          check-latest: true   # runner images lag behind Node security releases
 
       - name: Install Claude Code (npm)
         if: matrix.claude == 'npm'

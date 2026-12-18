@@ -5,6 +5,16 @@ All notable changes to `cchost` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+
+- Requires a Node.js release with the December 2026 security fixes:
+  22.24.0+, 24.24.0+ or 26.15.1+. Node 18 and 20 are end-of-life and no
+  longer supported. `cchost doctor` warns when Node.js is missing the fixes.
+- CI and the npm publish job always use the newest Node.js patch release
+  instead of an older one cached on the runner.
+
 ## [0.10.1] - 2026-12-14
 
 ### Fixed
