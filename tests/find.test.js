@@ -451,6 +451,7 @@ describe('open — conversation owner', () => {
     fs.writeFileSync(file, JSON.stringify({ ...j, oauthAccount: { ...(j.oauthAccount || {}), accountUuid: uuid } }));
   };
   const g = { root: null, profiles: null, source: 'global', confirmed: true };
+  const shareHistory = (name) => fs.symlinkSync(path.join(home, '.claude', 'projects'), path.join(home, '.claude-profiles', name, 'projects'), process.platform === 'win32' ? 'junction' : 'dir');
 
   it('reads the newest owner from the end of a transcript, or from its first line in a copy', () => {
     expect(owner.ownerOf(A1)).toBe(null);
@@ -466,20 +467,46 @@ describe('open — conversation owner', () => {
 
   it('opens a conversation in the profile signed in to its owner, and explains an explicit other profile', async () => {
     tty(true);
+    shareHistory('p1');
     signIn(path.join(home, '.claude-profiles', 'p1', '.claude.json'), UUID_P1);
     await find.refresh(g);
     expect(find.resolveOpen(g, 'bbbb').account).toBe('work');
     fs.appendFileSync(B1, ownerLine(UUID_P1));
     const t = find.resolveOpen(g, 'bbbb');
     expect(t.account).toBe('p1');
-    expect(t.owner).toEqual({ owner: UUID_P1, profiles: ['p1'] });
+    expect(t.owner).toEqual({ owner: UUID_P1, profiles: ['p1'], unnamed: false });
     expect(owner.mismatchNote(t.owner, 'p1', () => '')).toBe(null);
     const other = find.resolveOpen(g, 'bbbb', { profile: 'work' });
     expect(other.account).toBe('work');
-    const note = owner.mismatchNote(other.owner, 'work', (n) => `cchost open bbbb1111 --profile=${n}`);
+    const note = owner.mismatchNote(other.owner, 'work', other.keep);
     expect(note).toMatch(/belongs to the account of 'p1'/);
     expect(note).toMatch(/last compaction/);
-    expect(note).toContain('cchost open bbbb1111 --profile=p1');
+    expect(note).toContain(`cchost use p1 --resume ${other.id}`);
+    expect(note).toContain(projB);
+  });
+
+  it('never picks an owner profile whose own history lacks the conversation', async () => {
+    tty(true);
+    fs.mkdirSync(path.join(home, '.claude-profiles', 'p1', 'projects'));
+    signIn(path.join(home, '.claude-profiles', 'p1', '.claude.json'), UUID_P1);
+    fs.appendFileSync(B1, ownerLine(UUID_P1));
+    await find.refresh(g);
+    const t = find.resolveOpen(g, 'bbbb');
+    expect(t.account).toBe('work');
+    expect(t.owner.profiles).toEqual([]);
+    expect(owner.mismatchNote(t.owner, 'work', t.keep)).toMatch(/no profile here that can open it is signed in to/);
+  });
+
+  it('never picks the existing account before it has a name, and says how to name it', async () => {
+    tty(true);
+    signIn(path.join(home, '.claude.json'), UUID_ME);
+    fs.appendFileSync(B1, ownerLine(UUID_ME));
+    await find.refresh(g);
+    const t = find.resolveOpen(g, 'bbbb');
+    expect(t.account).toBe('work');
+    expect(owner.mismatchNote(t.owner, 'work', t.keep)).toMatch(/your existing account.*cchost add <name> --existing/);
+    await json('add', 'me', '--existing', '--json');
+    expect(find.resolveOpen(g, 'bbbb').account).toBe('me');
   });
 
   it('a pinned folder keeps its own profile; an owner nobody is signed in to is named as such', async () => {
@@ -488,7 +515,7 @@ describe('open — conversation owner', () => {
     await find.refresh(pins.scope(projA));
     const t = find.resolveOpen(pins.scope(projA), 'aaaa1111');
     expect(t.account).toBe('work');
-    expect(owner.mismatchNote(t.owner, 'work', () => 'x')).toMatch(/no profile here is signed in to/);
+    expect(owner.mismatchNote(t.owner, 'work', t.keep)).toMatch(/no profile here that can open it is signed in to/);
   });
 
   it('cchost use <profile> --resume <id> warns only when another account owns it', async () => {
@@ -499,6 +526,7 @@ describe('open — conversation owner', () => {
     cwd = projA;
     const id = 'aaaa1111-0000-0000-0000-000000000001';
     expect(launch.resumeNote('me', ['--resume', id])).toBe(null);
+    shareHistory('p1');
     expect(launch.resumeNote('p1', ['--resume', id])).toContain(`cchost use me --resume ${id}`);
     expect(launch.resumeNote('p1', ['-r', id, '--model', 'x'])).toMatch(/belongs to the account of 'me'/);
     expect(launch.resumeNote('p1', ['--continue'])).toBe(null);
